@@ -23,6 +23,8 @@ node cloud/preview.mjs    # http://127.0.0.1:18090/
 
 You don't need to repaint anything to run the site. If you want to, the code is in `edge/art`: `render.sh` redoes the whole picture in about 40 minutes and needs ffmpeg and [Procedural Art](https://dogum.github.io/procedural-art/), which handles the terrain and the brush simulation.
 
-## Credits
+## License and credits
 
-Elevation data is from the U.S. Geological Survey, via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). The handwriting is traced from Nothing You Could Do by Kimberly Geswein. Font licenses are in [FONTS-LICENSE.txt](FONTS-LICENSE.txt).
+Elevation data is from the U.S. Geological Survey, via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). The handwriting is traced from Nothing You Could Do by Kimberly Geswein.
+
+The code is under the [MIT license](LICENSE). The fonts and the traced handwriting keep their own, in [FONTS-LICENSE.txt](FONTS-LICENSE.txt).
