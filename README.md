@@ -10,6 +10,10 @@ The view is from the northwest on a winter evening, painted in about 52,000 simu
 
 My name and contact details are drawn as pen strokes, in roughly the order you'd write them. The ink spreads into the grooves of the paint. There's real text underneath, so you can still select and copy it.
 
+Scroll down and the painting runs out: the brush goes dry, and my projects are pinned to the bare canvas underneath.
+
+![Projects pinned to the canvas below the painting](docs/projects.jpg)
+
 The rest is plain HTML, CSS and JavaScript on a Cloudflare Worker. The [status page](https://parkerkoppenjan.dev/status) charts my home server.
 
 ## Running it

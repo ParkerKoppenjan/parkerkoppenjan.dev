@@ -19,6 +19,7 @@ python "$ART/film.py" 48 "${JOBS:-5}" wide
 python "$ART/film.py" 48 "${JOBS:-5}" tall
 python "$ART/soak.py" relief.npz "$PUBLIC/creep.avif" wide
 python "$ART/soak.py" relief-tall.npz "$PUBLIC/creep-tall.avif" tall
+python "$ART/foot.py" "$PUBLIC"      # the unfinished edge, the bare canvas and the tacks; needs none of the above
 python - "$PUBLIC" <<'PY'
 import sys
 from PIL import Image

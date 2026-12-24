@@ -36,11 +36,11 @@ def avif(width, height):
 
 
 def test_projects_appear_below_the_opening(site, tmp_path):
-    page = site.page("index.html", with_projects(tmp_path, [PROJECT]))
+    page = re.sub(r"</?span[^>]*>", "", re.sub(r"<svg width.*?</svg>", "", site.page("index.html", with_projects(tmp_path, [PROJECT])), flags=re.S))
     assert '<main class="with-work">' in page and page.count('class="corner"') == 1
     assert page.index('class="more" href="#projects"') < page.index("</section>") < page.index('id="projects"')  # the cue leads to them
     assert page.index('class="opening"') < page.index("Records &lt;index&gt;") < page.index('href="/status"') < page.index("</main>")
-    assert 'href="https://example.com/a?b=1&amp;c=2"' in page and "<small>Data, 2026</small>" in page
+    assert 'href="https://example.com/a?b=1&amp;c=2"' in page and "<small>Data, 2026</small>" in page and ">Server Status</a>" in page and "data-pen" not in page
     assert "<img src=\"/work/" not in page and 'class="older"' not in page
 
 
@@ -72,8 +72,16 @@ def test_handwriting_keeps_the_words_and_draws_every_letter(site, tmp_path):
 
 def test_the_pen_only_writes_letters_it_has(site):
     hand = json.loads((ROOT / "edge/public/hand.json").read_text())
-    with pytest.raises(KeyError):
+    with pytest.raises(ValueError, match="no letter"):
         site.handwrite("<p data-pen>caf\u00e9</p>", hand)
+    assert "<span>it\u2019s</span>" in site.handwrite("<p data-pen>it\u2019s</p>", hand)  # typeset marks are drawn plain and copied as typed
+
+
+def test_a_link_of_any_length_is_underlined(site):
+    hand = json.loads((ROOT / "edge/public/hand.json").read_text())
+    count = lambda t, tag: site.handwrite(f'<{tag} data-pen="title">{t}</{tag}>', hand).count("<g>")
+    for words in ("I", "a", "Two words", "A much longer name for something"):
+        assert count(words, "a") == count(words, "b") + len(words.split())
 
 
 @pytest.mark.parametrize("change", [{"url": "javascript:alert(1)"}, {"url": "//evil.test"}, {"title": " "}, {"note": "x"},
@@ -92,4 +100,4 @@ def test_bundle_is_the_allowlist_and_stays_small(site):
 def test_a_project_without_a_public_address_is_not_a_link(site, tmp_path):
     (tmp_path / "river.avif").write_bytes(avif(10, 10))
     text = site.selected_work([{"title": "Private", "summary": "One sentence.", "picture": "river", "alt": "Levels"}] * 7, tmp_path)
-    assert "<a" not in text and "href" not in text and text.count("<h2><span>Private</span></h2>") == 6 and text.count('<span class="picture"><img ') == 6
+    assert "<a" not in text and "href" not in text and text.count('<h2><span data-pen="title">Private</span></h2>') == 6 and text.count('<span class="picture"><img ') == 6

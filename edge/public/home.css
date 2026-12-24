@@ -1,5 +1,5 @@
 /* One painting, and a few lines written on it in pen: cloud/build.py draws the words marked data-pen from hand.json.
-   Libre Caslon Condensed sets what is not handwriting: the Server Status link and the projects. */
+   Libre Caslon Condensed sets what is not handwriting: the Projects cue, and Server Status while it lies on the painting. */
 @font-face { font-family: "Caslon"; src: url(caslon.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 
 :root {
@@ -8,6 +8,7 @@
   --color-cream: #fff3de; --color-cream-2: #fff3de80; --color-cream-1: #fff3dedd; --color-cream-4: #fff3deb0; --color-violet: #2f3570; --color-bar: #5d6b78;
   --color-ink: #282657; --color-wash: #d3c5ee;
   --color-sky-high: #64749a; --color-sky-low: #efc4a0;
+  --color-canvas: #f2f0ec; --color-paper: #fffefd; --color-pencil: #5f5c70; --color-cast: #2a214638; --color-cast-2: #2a214640; --color-cast-3: #2a214659;
   --font: "Caslon", "Iowan Old Style", Georgia, serif;
   --text-name: clamp(2.25rem, 2.7vw, 4.25rem); --text-lead: clamp(1.625rem, 2vw, 3.15rem); --text-pen: clamp(1.3125rem, 1.6vw, 2.5rem);
   --text-body: 1.25rem; --text-small: 1.0625rem; --text-work: clamp(1.25rem, 1.45vw, 2rem); --text-note: clamp(1.0625rem, 1.15vw, 1.6rem);
@@ -28,7 +29,8 @@ a:hover { text-decoration-color: currentColor; }
 
 /* The scene is a box with the picture's own proportions that always covers the window, so the film, the still and
    the ink share one set of coordinates at every size. The left edge holds, which keeps all three peaks in view. */
-.opening { --tall: max(100svh, 30rem); --high: max(var(--tall), 56.25vw); --wide: calc(var(--high) * 16 / 9); --top: calc((var(--tall) - var(--high)) * 0.64); position: relative; isolation: isolate; height: var(--tall); overflow: hidden; }
+main { --tall: max(100svh, 30rem); --high: max(var(--tall), 56.25vw); --wide: calc(var(--high) * 16 / 9); --top: calc((var(--tall) - var(--high)) * 0.64); --u: calc(var(--wide) / 2400); position: relative; isolation: isolate; }
+.opening { position: relative; height: var(--tall); overflow: hidden; }
 .scene, .ink { position: absolute; left: 0; top: var(--top); width: var(--wide); height: var(--high); }
 .scene { z-index: -1; background: linear-gradient(170deg, var(--color-sky-high), var(--color-sky-low) 48%, var(--color-sky-low) 62%, var(--color-ground) 72%); }
 .scene::after { content: ""; position: absolute; inset: 82% 0 0; background: linear-gradient(var(--color-ground-0), var(--color-shade)); }
@@ -51,20 +53,22 @@ a:hover { text-decoration-color: currentColor; }
    writing keeps the same margin as Server Status. */
 .words { --sky: calc(var(--top) + var(--high) * 0.655); --rise: 0.5; pointer-events: auto; position: absolute; top: calc(max(18px, (var(--sky) - var(--text-pen) * 15.4) * var(--rise)) - var(--top)); left: calc(100vw - var(--edge) - var(--line)); width: var(--line); color: var(--color-ink); font-size: var(--text-pen); transform: rotate(-1.5deg); transform-origin: 0 0; word-spacing: 0.2em; }
 .wick { position: absolute; width: 0; height: 0; }
-.words a { text-decoration: none; }
+.words a, .work a, .corner a:has(.pen) { text-decoration: none; }
 .pen { position: relative; display: inline-block; white-space: nowrap; }
 .pen > span { position: absolute; left: 0; top: 0; color: transparent; transform-origin: 0 0; }
 /* Selecting: the typed words stay unseen and tint the paint behind the handwriting. home.js fits them to its width. */
-.words ::selection { background: var(--color-wash); color: transparent; }
+main :is(.words, .work, .corner) ::selection { background: var(--color-wash); color: transparent; }
+.work .picture ::selection { background: transparent; }
 .stain { user-select: none; -webkit-user-select: none; }
 .pen svg { display: inline-block; overflow: visible; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; filter: url(#nib); pointer-events: none; }
-.contact .pen svg { filter: url(#nib-small); }
+:is(.contact, .note p, small, .older, .corner) .pen svg { filter: url(#nib-small); }
 .stain .words { pointer-events: none; }
 .stain .pen svg { filter: url(#wick); }
-.stain .contact .pen svg { filter: url(#wick-small); }
-.words a:hover g:last-child path { stroke-width: 120; }
+.stain :is(.contact, h2, p, small) .pen svg { filter: url(#wick-small); }
+.stain .lead .pen svg { filter: url(#wick); }
+:is(.words, .work, .corner) a:hover .pen g:last-child path { stroke-width: 120; }
 /* home.js, while the pen is moving */
-.writing .pen path:not(.on) { visibility: hidden; }
+:is(.writing .ink, .unwritten) .pen path:not(.on) { visibility: hidden; }
 h1 { font-size: var(--text-name); line-height: 1.15; }
 .lead { max-width: 17em; margin-top: 0.2em; font-size: var(--text-lead); line-height: 1.3; text-wrap: balance; }
 .contact { margin-top: clamp(20px, 3.4svh, 40px); font-style: normal; }
@@ -75,10 +79,12 @@ h1 { font-size: var(--text-name); line-height: 1.15; }
 .corner { position: absolute; inset: auto var(--edge) clamp(4px, 1.4svh, 16px); display: flex; justify-content: flex-end; font-size: var(--text-small); }
 .corner a { display: inline-flex; align-items: center; min-height: var(--tap); }
 
-/* Projects: written by cloud/build.py, and only when projects.json lists something. Each repeats the opening: a picture on
-   the left, words on the right under the handwriting's own left edge (--line). The painting has the first window to itself;
-   its last few pixels run into the ground, and .more says there is something below. */
-.with-work .opening::after { content: ""; position: absolute; inset: auto 0 0; z-index: -1; height: 6%; background: linear-gradient(var(--color-ground-0), var(--color-ground)); }
+/* Projects: written by cloud/build.py, and only when projects.json lists something. The painting has the first window to
+   itself, down to its real foot. Under it the painter stops (foot.avif: the last firs, the violet and rose laid in beneath
+   them, a brush running dry) and the bare canvas of the same weave carries the projects: prints held by steel pins, and
+   notes in the same pen. --u is one pixel of the picture, so paint, weave and trees keep one scale at every size. */
+.with-work .opening { height: calc(var(--top) + var(--high)); }
+.with-work .scene::after { content: none; }
 .more { position: absolute; left: 50%; top: calc(100svh - 68px); display: grid; justify-items: center; align-content: center; min-height: var(--tap); padding: 0 16px; font-size: var(--text-body); line-height: 1.2; text-decoration: none; transform: translateX(-50%); }
 .more svg { width: 22px; height: 11px; margin-top: 2px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* With home.js it waits a moment, and is gone for good once the visitor has scrolled. */
@@ -86,26 +92,45 @@ h1 { font-size: var(--text-name); line-height: 1.15; }
 .cues.cue .more { opacity: 1; visibility: visible; transition: opacity 1100ms ease-out; }
 @media (prefers-reduced-motion: no-preference) { .cue .more svg { animation: nod 1.7s ease-in-out 900ms 4; } }
 @keyframes nod { 45% { transform: translateY(6px); } }
-.with-work > .corner { position: static; padding: 0 var(--edge) 18px; }
+.work { position: relative; padding: calc(var(--u) * 520) var(--edge) clamp(60px, 12svh, 130px); color: var(--color-ink); }
+.with-work::before, .work::before { content: ""; position: absolute; z-index: -1; left: 0; }
+.with-work::before { inset: calc(var(--top) + var(--high)) 0 0; background: var(--color-canvas) url(/linen.avif) 0 0 / calc(var(--u) * 1200); }
+.work::before { top: calc(var(--u) * -130); width: calc(var(--u) * 2400); height: calc(var(--u) * 920); background: url(/foot.avif) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.with-work > .corner { position: static; padding: 0 var(--edge) 26px; color: var(--color-ink); font-size: var(--text-pen); word-spacing: 0.2em; }
+.with-work > .corner a { display: inline-block; padding: 8px 0; }
 .work a, .with-work .corner a { scroll-margin-block: 16px; }
-.work { padding: clamp(56px, 11svh, 130px) var(--edge) clamp(80px, 14svh, 160px); }
 .work ol { margin: 0; padding: 0; list-style: none; }
-.work h2 { font-size: var(--text-lead); line-height: 1.15; text-wrap: balance; overflow-wrap: break-word; }
-.work li a { text-decoration-color: transparent; text-decoration-thickness: 1px; }
-.work li a:hover, .work li a:focus-visible, .work li:has(.picture:hover) h2 a { text-decoration-color: currentColor; }
-.work p { margin-top: 0.55em; font-size: var(--text-work); line-height: 1.35; color: var(--color-cream-1); text-wrap: pretty; }
-.work small { display: block; margin-top: 0.7em; font-size: var(--text-note); color: var(--color-cream-4); }
+.work :focus-visible, .with-work > .corner :focus-visible { outline-color: var(--color-ink); }
 .full li { display: grid; grid-template-columns: minmax(0, 1fr) var(--line); column-gap: 5vw; align-items: start; }
+.full li:nth-child(even) { grid-template-columns: var(--line) minmax(0, 1fr); }
 .full li + li { margin-top: clamp(72px, 14svh, 170px); }
-.full div { grid-area: 1 / 2; min-width: 0; }
-.picture { grid-area: 1 / 1; justify-self: end; display: block; }
-/* Set by home.js, and only on what lies below the first screen when motion is welcome. */
+.note { grid-area: 1 / 2; position: relative; min-width: 0; margin-top: clamp(20px, 5svh, 56px); word-spacing: 0.2em; mix-blend-mode: multiply; opacity: .94; transform: rotate(-1.2deg); transform-origin: 0 0; }
+.full li:nth-child(even) .note { grid-area: 1 / 1; transform: rotate(-.5deg); }
+.full li:nth-child(even) .picture { grid-area: 1 / 2; justify-self: start; --tilt: .7deg; }
+.note h2 { font-size: calc(var(--text-lead) * 1.12); line-height: 1.2; }
+.note p { margin-top: 0.45em; font-size: var(--text-pen); line-height: 1.42; text-wrap: pretty; }
+.work small { display: block; margin-top: 0.7em; font-size: calc(var(--text-pen) * .88); color: var(--color-pencil); }
+.note .soak { mask: url(/linen-creep.avif) 0 0 / calc(var(--u) * 1200) luminance; }
+
+/* A print: white-bordered paper held at its top corners, so it lies flat there and its foot stands off the canvas a little.
+   The light comes from the upper left, as in the painting. */
+.picture { --tilt: -.9deg; --rim: clamp(11px, 1.1vw, 24px); grid-area: 1 / 1; justify-self: end; position: relative; display: block; rotate: var(--tilt); transform-origin: 50% 0; }
+.picture img { position: relative; display: block; width: auto; height: auto; max-width: 100%; max-height: max(68svh, 24rem); padding: calc(var(--rim) * 1.45) var(--rim) var(--rim); background: var(--color-paper); box-shadow: 0 0 1px var(--color-cast-3), 1px 2px 3px var(--color-cast-2), 4px 7px 14px var(--color-cast); }
+.picture::before { content: ""; position: absolute; right: 1.2%; bottom: 14px; width: 60%; height: 30%; box-shadow: 9px 15px 15px var(--color-cast-3); transform: skew(-2deg, 1.6deg); transform-origin: 100% 100%; }
+a.picture { transition: rotate 350ms cubic-bezier(.16, 1, .3, 1); }
+a.picture:hover, li:has(h2 a:hover) a.picture { rotate: calc(var(--tilt) * .25); }
+.tack { --size: calc(var(--rim) * 1.42); position: absolute; top: calc(var(--rim) * .08); left: calc(var(--rim) * .42); width: var(--size); height: var(--size); background: url(/tack.webp) 0 0 / 100%; }
+.tack + .tack { top: calc(var(--rim) * .13); left: auto; right: calc(var(--rim) * .30); }
+
+/* Set by home.js, and only on what lies below the first screen when motion is welcome. A print comes up and is then tacked. */
 .arrives { opacity: 0; transform: translateY(24px); }
-.arrives.is-here, .arrives:focus-within { opacity: 1; transform: none; transition: opacity 800ms ease-out, transform 900ms cubic-bezier(.16, 1, .3, 1); }
-.picture img { display: block; width: auto; height: auto; max-width: 100%; max-height: max(74svh, 24rem); }
-.older { padding-top: clamp(72px, 14svh, 170px) !important; }
-.older li { display: grid; grid-template-columns: minmax(0, 1fr) var(--line); column-gap: 5vw; align-items: baseline; font-size: var(--text-work); line-height: 1.3; }
-.older :is(a, span) { grid-area: 1 / 2; padding: 0.45em 0; }
+.arrives.is-here, .arrives:focus-within { opacity: 1; transform: none; transition: opacity 800ms ease-out, transform 900ms cubic-bezier(.16, 1, .3, 1), rotate 350ms cubic-bezier(.16, 1, .3, 1); }
+.arrives .tack { opacity: 0; transform: translate(-5px, -9px) scale(1.35); }
+.arrives.is-here .tack { opacity: 1; transform: none; transition: opacity 120ms ease-out 620ms, transform 200ms cubic-bezier(.5, 0, .9, .6) 620ms; }
+.arrives.is-here .tack + .tack { transition-delay: 860ms; }
+.older { padding-top: clamp(72px, 14svh, 170px) !important; font-size: var(--text-pen); word-spacing: 0.2em; }
+.older li { display: grid; grid-template-columns: minmax(0, 1fr) var(--line); column-gap: 5vw; align-items: baseline; line-height: 1.3; }
+.older li > :first-child { grid-area: 1 / 2; padding: 0.35em 0; }
 .older small { grid-area: 1 / 1; margin: 0; text-align: right; }
 
 /* In a squarer window the words sit above the third peak instead of beside it; in a very short one they are smaller. */
@@ -120,17 +145,20 @@ h1 { font-size: var(--text-name); line-height: 1.15; }
    sized from --pen, and the picture is never shorter than they need. */
 @media (max-aspect-ratio: 1/1) {
   :root { --edge: 6.5vw; --pen: min(calc(0.2rem + 4.35vw), 2.2rem); --text-pen: var(--pen); --text-name: calc(var(--pen) * 1.72); --text-lead: calc(var(--pen) * 1.24); }
-  .opening { --tall: max(100svh, calc(var(--pen) * 17.6 + 60vw)); --wide: max(100vw, var(--tall) * 0.45); --high: calc(var(--wide) / 0.45); --top: calc(var(--tall) - var(--high)); }
+  main { --tall: max(100svh, calc(var(--pen) * 17.6 + 60vw)); --wide: max(100vw, var(--tall) * 0.45); --high: calc(var(--wide) / 0.45); --top: calc(var(--tall) - var(--high)); --u: calc(var(--wide) / 1308); }
   .soak { mask: url(/creep-tall.avif) 0 0 / 100% 75% no-repeat luminance; }
   .words { --sky: calc(var(--top) + var(--high) * 0.75); --rise: 0.42; left: calc((100vw - var(--line)) / 2); }
   .contact { margin-top: calc(var(--pen) * 0.7); }
   .contact dl { gap: calc(var(--pen) * 0.4); }
   .work { padding-inline: calc((100vw - var(--line)) / 2); }
-  .full li { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+  .work::before { width: var(--wide); background-image: url(/foot-tall.avif); }
+  .full li:nth-child(n) { display: flex; flex-direction: column; align-items: stretch; gap: 26px; }
+  .full li:nth-child(n) .note { margin-top: 0; }
   .full .picture { order: -1; }
+  .full li:nth-child(n) .picture { justify-self: auto; }
   .picture img { width: 100%; max-height: none; }
   .older li { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
-  .older :is(a, span) { grid-area: 1 / 1; }
+  .older li > :first-child { grid-area: 1 / 1; }
   .older small { grid-area: 1 / 2; }
 }
 @media (prefers-reduced-motion: reduce) { .canvas video { display: none; } * { transition: none !important; } }

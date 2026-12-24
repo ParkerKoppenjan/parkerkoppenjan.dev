@@ -1,3 +1,49 @@
+// The pen. It writes down the words in `words`, and the stain they leave in `under`, in about `total` milliseconds.
+function scribe(words, under, total, after) {
+  var HURRY = 9, clock = 0, next = 0, time = 0, last = 0, pace = 1, haste = 1, done = false, word = null, block = null;
+  // One entry per pull of the pen: its pieces, their lengths, and when it starts and stops. Like a hand, long strokes
+  // go faster than short ones, and the pen rests a little between letters, more between words, most between lines.
+  var twins = under ? under.querySelectorAll('.pen g') : [];
+  var pulls = [].map.call(words.querySelectorAll('.pen g'), function (g, i) {
+    var pen = g.closest('.pen'), line = pen.closest('h1, h2, p, dt, dd, small'), length = 0;
+    var care = line.tagName === 'H1' ? 3.2 : line.className === 'lead' || line.tagName === 'H2' ? 1.5 : 0.8;   // the name slowest, the contacts dashed off
+    var pieces = [].map.call(g.children, function (p, j) {
+      var l = p.getTotalLength(); length += l; return [twins[i] ? [p, twins[i].children[j]] : [p], l];
+    });
+    clock += pen === word ? 0.16 * care : line === block ? 0.5 * care : 1.3; word = pen; block = line;
+    var pull = { pieces: pieces, length: length, start: clock, at: 0, drawn: 0 };
+    clock += (0.22 + Math.pow(length / 1000, 0.75)) * care; pull.stop = clock;
+    return pull;
+  });
+  function ink(pull, reach) {                                      // reach: how far along the pull the pen has come
+    while (pull.at < pull.pieces.length) {
+      var piece = pull.pieces[pull.at], left = reach - pull.drawn;
+      if (left <= 0) { return; }
+      var dash = left < piece[1] ? left + ' 9999' : '';
+      piece[0].forEach(function (p) { p.classList.add('on'); p.style.strokeDasharray = dash; });   // the letter and its stain together
+      if (dash) { return; }
+      pull.drawn += piece[1]; pull.at++;
+    }
+  }
+  function finish() {
+    if (done) { return; }
+    done = true; after();
+    pulls.forEach(function (pull) { ink(pull, Infinity); });
+  }
+  requestAnimationFrame(function draw(now) {
+    if (done) { return; }
+    var passed = last ? now - last : 0; last = now;
+    pace += (haste - pace) * (1 - Math.exp(-passed / 120));                        // the hand quickens, it does not jump
+    time += passed * pace / total * clock;
+    while (next < pulls.length && pulls[next].stop <= time) { ink(pulls[next++], Infinity); }
+    if (next === pulls.length) { finish(); return; }
+    var p = pulls[next], u = (time - p.start) / (p.stop - p.start);
+    if (u > 0) { ink(p, p.length * (0.45 * u + 0.55 * u * u * (3 - 2 * u))); }     // sets off slowly, eases to a stop
+    requestAnimationFrame(draw);
+  });
+  return { hurry: function () { haste = HURRY; }, finish: finish };
+}
+
 // The words are ink that is already on the page. When motion is welcome they are written down once per visit, stroke by
 // stroke; the links work from the first moment, and any click, key or scroll makes the pen hurry to the end.
 // Runs before the first paint so nothing flashes.
@@ -16,15 +62,25 @@
   // The same words once more, under the letters, as the stain they leave in the paint: a picture only, nothing to read,
   // follow or focus.
   document.addEventListener('DOMContentLoaded', function () {
+    function soaked(words, soak) {
+      var stain = words.cloneNode(true);
+      [].forEach.call(stain.querySelectorAll('.pen > span'), function (t) { t.remove(); });
+      [].forEach.call(stain.querySelectorAll('[id], a'), function (e) { e.removeAttribute('id'); e.removeAttribute('href'); });
+      soak.appendChild(stain);
+    }
     var soak = document.querySelector('.soak'), words = document.querySelector('.words');
     if (!soak || !words) { return; }
-    var stain = words.cloneNode(true);
-    [].forEach.call(stain.querySelectorAll('.pen > span'), function (t) { t.remove(); });
-    [].forEach.call(stain.querySelectorAll('[id], a'), function (e) { e.removeAttribute('id'); e.removeAttribute('href'); });
-    soak.appendChild(stain);
+    soaked(words, soak);
+    // On the bare canvas each note has a stain of its own, which runs along the threads.
+    [].forEach.call(document.querySelectorAll('.note'), function (note) {
+      var stain = document.createElement('div'), run = document.createElement('div'), text = document.createElement('div');
+      stain.className = 'stain'; run.className = 'soak'; stain.setAttribute('aria-hidden', 'true');
+      while (note.firstChild) { text.appendChild(note.firstChild); }
+      soaked(text, run); stain.appendChild(run); note.appendChild(stain); note.appendChild(text);
+    });
     // The typed words under the ink are what gets selected and copied: make each as wide as its handwriting.
     if (document.fonts) { document.fonts.ready.then(function () {
-      [].map.call(words.querySelectorAll('.pen > span'), function (t) { return [t, t.parentNode.offsetWidth / t.offsetWidth]; })
+      [].map.call(document.querySelectorAll('.pen > span'), function (t) { return [t, t.parentNode.offsetWidth / t.offsetWidth]; })
         .forEach(function (f) { if (isFinite(f[1])) { f[0].style.transform = 'scaleX(' + f[1].toFixed(3) + ')'; } });
     }); }
   });
@@ -33,53 +89,12 @@
   try { if (sessionStorage.getItem('written')) { return; } } catch (e) { /* storage refused: write it again */ }
   root.classList.add('writing');
   function write() {
-    var TOTAL = 12000, HURRY = 9, clock = 0, next = 0, time = 0, last = 0, pace = 1, haste = 1, done = false, word = null, block = null;
-    // One entry per pull of the pen: its pieces, their lengths, and when it starts and stops. Like a hand, long strokes
-    // go faster than short ones, and the pen rests a little between letters, more between words, most between lines.
-    var under = document.querySelectorAll('.stain .pen g');
-    var pulls = [].map.call(document.querySelectorAll('.ink > .words .pen g'), function (g, i) {
-      var pen = g.closest('.pen'), line = pen.closest('h1, p, dt, dd'), length = 0;
-      var care = line.tagName === 'H1' ? 3.2 : line.className === 'lead' ? 1.5 : 0.8;       // the name slowest, the contacts dashed off
-      var pieces = [].map.call(g.children, function (p, j) {
-        var l = p.getTotalLength(); length += l; return [under[i] ? [p, under[i].children[j]] : [p], l];
-      });
-      clock += pen === word ? 0.16 * care : line === block ? 0.5 * care : 1.3; word = pen; block = line;
-      var pull = { pieces: pieces, length: length, start: clock, at: 0, drawn: 0 };
-      clock += (0.22 + Math.pow(length / 1000, 0.75)) * care; pull.stop = clock;
-      return pull;
-    });
-    function ink(pull, reach) {                                      // reach: how far along the pull the pen has come
-      while (pull.at < pull.pieces.length) {
-        var piece = pull.pieces[pull.at], left = reach - pull.drawn;
-        if (left <= 0) { return; }
-        var dash = left < piece[1] ? left + ' 9999' : '';
-        piece[0].forEach(function (p) { p.classList.add('on'); p.style.strokeDasharray = dash; });   // the letter and its stain together
-        if (dash) { return; }
-        pull.drawn += piece[1]; pull.at++;
-      }
-    }
-    function finish() {
-      if (done) { return; }
-      done = true; root.classList.remove('writing');
-      pulls.forEach(function (pull) { ink(pull, Infinity); });
-      remember();
-    }
     function remember() { try { sessionStorage.setItem('written', '1'); } catch (e) { /* nothing to remember it with */ } }
-    function hurry() { haste = HURRY; remember(); }
+    var hand = scribe(document.querySelector('.ink > .words'), document.querySelector('.stain'), 12000, function () { root.classList.remove('writing'); remember(); });
+    function hurry() { hand.hurry(); remember(); }
     ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(function (k) { addEventListener(k, hurry, { once: true, passive: true }); });
     if (scrollY > 0) { hurry(); }
-    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', finish);
-    requestAnimationFrame(function draw(now) {
-      if (done) { return; }
-      var passed = last ? now - last : 0; last = now;
-      pace += (haste - pace) * (1 - Math.exp(-passed / 120));                        // the hand quickens, it does not jump
-      time += passed * pace / TOTAL * clock;
-      while (next < pulls.length && pulls[next].stop <= time) { ink(pulls[next++], Infinity); }
-      if (next === pulls.length) { finish(); return; }
-      var p = pulls[next], u = (time - p.start) / (p.stop - p.start);
-      if (u > 0) { ink(p, p.length * (0.45 * u + 0.55 * u * u * (3 - 2 * u))); }     // sets off slowly, eases to a stop
-      requestAnimationFrame(draw);
-    });
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', hand.finish);
   }
   document.addEventListener('DOMContentLoaded', function () {
     // Let the canvas arrive first, but never keep the reader waiting for it.
@@ -139,30 +154,49 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 })();
 
-// Projects fade in and rise a little as you scroll to them. Without this script everything is simply there.
+// Projects: as you scroll to them a print comes up and is tacked to the canvas, and the pen writes the note beside it, once
+// per visit. It hurries on any click or key, or when its note is about to leave. Without this script it is all simply there.
 document.addEventListener('DOMContentLoaded', function () {
   var work = document.querySelector('.work'), still = matchMedia('(prefers-reduced-motion: reduce)');
   if (!work || still.matches || !window.IntersectionObserver) { return; }
-  var LINE = 0.9, parts = [];      // how far down the window things wake
+  var LINE = 0.88, PACE = 4200, parts = [], hands = [], read = 0;      // LINE: how far down the window things wake
+  try { read = +sessionStorage.getItem('noted') || 0; } catch (e) { /* storage refused: write them again */ }
 
   function show(e, wait) {
     var img = e.querySelector('img');
     eye.unobserve(e);
-    if (img && !img.complete) { img.addEventListener('load', function () { show(e, 0); }, { once: true }); return; }
+    if (e.waiting) { return; }
+    e.waiting = true;
+    if (e.classList.contains('unwritten')) { setTimeout(function () { note(e); }, wait + 250); return; }
+    if (img && !img.complete) { img.addEventListener('load', function () { e.classList.add('is-here'); }, { once: true }); return; }
     setTimeout(function () { e.classList.add('is-here'); }, wait);
+  }
+  function note(e) {
+    if (!e.classList.contains('unwritten')) { return; }
+    var hand = scribe(e.lastElementChild, e.querySelector('.stain'), PACE, function () {
+      e.classList.remove('unwritten');
+      try { sessionStorage.setItem('noted', Math.max(+sessionStorage.getItem('noted') || 0, e.number)); } catch (x) { /* nothing to remember it with */ }
+    });
+    hand.note = e; hands.push(hand);
   }
   var eye = new IntersectionObserver(function (seen) {
     seen.filter(function (s) { return s.isIntersecting || s.boundingClientRect.top < 0; }).forEach(function (s, i) { show(s.target, i * 90); });
   }, { rootMargin: '0px 0px -' + Math.round((1 - LINE) * 100) + '% 0px' });
 
-  [].forEach.call(work.querySelectorAll('.picture, .full h2, .full p, .full small, .older li'), function (e) {
-    if (e.getBoundingClientRect().top < innerHeight) { return; }              // already in sight, on a page reloaded part-way down
-    e.classList.add('arrives'); parts.push(e); eye.observe(e);
+  [].forEach.call(work.querySelectorAll('.note'), function (e, i) { e.number = i + 1; });
+  [].forEach.call(work.querySelectorAll('.picture, .note, .older li'), function (e) {
+    if (e.getBoundingClientRect().top < innerHeight || e.number <= read) { return; }       // in sight on a page reloaded part-way down, or read before
+    e.classList.add(e.number ? 'unwritten' : 'arrives'); parts.push(e); eye.observe(e);
   });
-  addEventListener('scroll', function () {      // at the foot of the page nothing can come any nearer
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { parts.forEach(function (e) { show(e, 0); }); }
+  addEventListener('scroll', function () {
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { parts.forEach(function (e) { show(e, 0); }); }   // nothing can come any nearer
+    hands.forEach(function (h) { if (h.note.getBoundingClientRect().top < innerHeight * 0.06) { h.hurry(); } });
   }, { passive: true });
-  function finish() { parts.forEach(function (e) { eye.unobserve(e); e.classList.remove('arrives'); }); parts = []; }
+  ['pointerdown', 'keydown'].forEach(function (k) { addEventListener(k, function () { hands.forEach(function (h) { h.hurry(); }); }, { passive: true }); });
+  function finish() {
+    hands.forEach(function (h) { h.finish(); });
+    parts.forEach(function (e) { eye.unobserve(e); e.classList.remove('arrives', 'unwritten'); }); parts = [];
+  }
   addEventListener('beforeprint', finish);
   still.addEventListener('change', function () { if (still.matches) { finish(); } });
 });

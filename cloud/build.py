@@ -30,10 +30,13 @@ BINARY = {
     "three-sisters.avif": "image/avif", "three-sisters-1600.avif": "image/avif", "three-sisters.jpg": "image/jpeg",
     "three-sisters-tall.avif": "image/avif", "three-sisters-tall.jpg": "image/jpeg", "three-sisters-tall.mp4": "video/mp4",
     "three-sisters.mp4": "video/mp4", "creep.avif": "image/avif", "creep-tall.avif": "image/avif",
+    "foot.avif": "image/avif", "foot-tall.avif": "image/avif", "linen.avif": "image/avif", "linen-creep.avif": "image/avif", "tack.webp": "image/webp",
 }
-STAMPED = {"image/avif", "video/mp4"}  # the JPEGs and fonts keep plain names: link previews and preloads point at them
+STAMPED = {"image/avif", "image/webp", "video/mp4"}  # the JPEGs and fonts keep plain names: link previews and preloads point at them
 MARK = "<!-- selected-work -->"
 MORE = '    <a class="more" href="#projects">Projects<svg viewBox="0 0 22 11" aria-hidden="true"><path d="M1.5 1.2C5 4 8.4 6.9 11.2 9.8C13.7 6.7 17 3.6 20.6 .9"/></svg></a>\n'
+PLAIN = str.maketrans("‘’“”–", "''\"\"-")  # what the pen writes for typeset marks; the words themselves keep them
+WEIGHT = {"title": 1.22, "note": 1.12}  # on the bare canvas, beside its size in the letters
 NIB = 68  # thousandths of the letter size
 FULL = 6  # projects shown with their sentence and picture; older ones become a line in a list
 PICTURES = "edge/work/"
@@ -76,7 +79,7 @@ def selected_work(projects, pictures=None):
         if "url" in p and (not p["url"].startswith(("https://", "/")) or p["url"].startswith("//")):
             raise ValueError("Project links must be https or a path on this site")
         e = {k: html.escape(str(v)) for k, v in p.items()}
-        title, picture = f'<a href="{e["url"]}">{e["title"]}</a>' if "url" in p else f'<span>{e["title"]}</span>', ""
+        title, picture = f'<a href="{e["url"]}" data-pen="{{}}">{e["title"]}</a>' if "url" in p else f'<span data-pen="{{}}">{e["title"]}</span>', ""
         if "picture" in p:
             if not re.fullmatch(r"[a-z0-9-]+", str(p["picture"])) or not str(p.get("alt", "")).strip():
                 raise ValueError("A picture is named in lower-case letters, digits and hyphens, and needs alt text that says what it shows")
@@ -84,13 +87,13 @@ def selected_work(projects, pictures=None):
             w, h = frame(data)
             tag, link = ("a", f' href="{e["url"]}" tabindex="-1"') if "url" in p else ("span", "")
             picture = (f'        <{tag} class="picture"{link}><img src="{address(f'work/{p["picture"]}.avif', data)}" width="{w}" height="{h}" '
-                       f'loading="lazy" decoding="async" alt="{e["alt"]}"></{tag}>\n')
+                       f'loading="lazy" decoding="async" alt="{e["alt"]}"><i class="tack"></i><i class="tack"></i></{tag}>\n')
         note = ", ".join(e[k] for k in ("kind", "year") if e.get(k))
-        note = f"<small>{note}</small>" if note else ""
+        note = f'<small data-pen="note">{note}</small>' if note else ""
         if len(full) < FULL:
-            full.append(f'      <li>\n        <div><h2>{title}</h2><p>{e["summary"]}</p>{note}</div>\n{picture}      </li>\n')
+            full.append(f'      <li>\n        <div class="note"><h2>{title.replace("{}", "title", 1)}</h2><p data-pen="note">{e["summary"]}</p>{note}</div>\n{picture}      </li>\n')
         else:
-            older.append(f'      <li>{title}{note}</li>\n')
+            older.append(f'      <li>{title.replace("{}", "note", 1)}{note}</li>\n')
     if not full:
         return ""
     return ('<section class="work" id="projects" aria-label="Projects">\n    <ol class="full">\n' + "".join(full) + "    </ol>\n"
@@ -125,9 +128,11 @@ def handwrite(text, hand):
             at, done = end, done + step
         return "<g>" + "".join(f'<path stroke-width="{w}" d="{"".join(d).strip()}"/>' for w, d in pieces) + "</g>"
 
-    def word(w, link, wide):
-        x, strokes, letters, drift = 0, [], html.unescape(w), rng.uniform(-2.2, 2.2)
+    def word(w, link, wide, more=False):
+        x, strokes, letters, drift = 0, [], html.unescape(w).translate(PLAIN), rng.uniform(-2.2, 2.2)
         for i, c in enumerate(letters):
+            if c not in glyphs:
+                raise ValueError(f"The pen has no letter {c!r} (in {letters!r}): use the plain keyboard characters")
             advance, lines = glyphs[c]
             # No two letters alike: each leans, stretches and bends a little, and the line wanders under the word.
             lean, wide_, tall, lift = rng.uniform(-.07, .07), rng.uniform(.93, 1.07), rng.uniform(.93, 1.06), rng.uniform(-11, 11) + drift * i
@@ -137,14 +142,14 @@ def handwrite(text, hand):
                                  round(py * tall + lift + sway * math.sin(px / 105 + p2))) for px, py in line])
             x += round(advance * wide_) + hand["kern"].get(letters[i:i + 2], 0) + rng.randint(-10, 10)
         if link:
-            n = round(x / 700)
-            strokes.append([(round(-10 + (x + 25) * t / n), round(190 - 16 * t / n + rng.uniform(-9, 9))) for t in range(n + 1)])
+            n, to = max(1, round(x / 700)), x + (400 if more else 25)  # on under the space when another word follows
+            strokes.append([(round(-10 + to * t / n), round(190 - 16 * t / n + rng.uniform(-9, 9))) for t in range(n + 1)])
         ink = "".join(stroke(s, wide) for s in strokes)
         return (f'<span class="pen"><span>{w}</span><svg width="{x / 1000:g}em" height="1em" viewBox="0 -800 {x} 1000" '
                 f'aria-hidden="true">{ink}</svg></span>')
 
-    return re.sub(r"(<(\w+)\b[^>]*?) data-pen(>)([^<]+)(?=</\2>)",
-                  lambda m: m[1] + m[3] + " ".join(word(w, m[2] == "a", 1 if "h1" == m[2] or "lead" in m[1] else 1.32) for w in m[4].split()), text)
+    return re.sub(r"(<(\w+)\b[^>]*?) data-pen(?:=\"(\w+)\")?>([^<]+)(?=</\2>)",
+                  lambda m: m[1] + ">" + " ".join(word(w, m[2] == "a", 1 if m[2] == "h1" or "lead" in m[1] else WEIGHT.get(m[3], 1.32), i < m[4].count(" ")) for i, w in enumerate(m[4].split())), text)
 
 
 def page(name, public=None):
@@ -154,12 +159,12 @@ def page(name, public=None):
         if text.count(MARK) != 1:
             raise ValueError("index.html must hold one selected-work mark")
         work = selected_work(json.loads((public / "projects.json").read_text(encoding="utf-8")))
-        text = handwrite(text, json.loads((public / "hand.json").read_text(encoding="utf-8")))
         if work:  # Server Status moves to the foot of the page, and a cue that there is more below takes its place
             corner = re.search(r' *<div class="corner">.*?</div>\n', text, re.S)[0]
             text = text.replace(corner, MORE).replace("<main>", '<main class="with-work">')
-            work += "\n" + corner.replace("\n    ", "\n  ")[2:].rstrip("\n")
+            work += "\n" + corner.replace("\n    ", "\n  ")[2:].rstrip("\n").replace('">Server', '" data-pen>Server')
         text = text.replace("  " + MARK + "\n", "  " + work + "\n" if work else "")
+        text = handwrite(text, json.loads((public / "hand.json").read_text(encoding="utf-8")))
     return text
 
 

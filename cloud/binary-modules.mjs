@@ -1,7 +1,7 @@
 // Lets Node import the picture, film and font modules the way the Workers runtime does. Tests and preview only.
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
-const binary=/\/([\w-]+\.(?:woff2|avif|jpg|mp4))$/;
+const binary=/\/([\w-]+\.(?:woff2|avif|webp|jpg|mp4))$/;
 registerHooks({
   resolve(specifier,context,next){
     const m=binary.exec(specifier);

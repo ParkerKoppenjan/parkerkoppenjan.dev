@@ -10,7 +10,7 @@ test('public assets/hosts/paths: no console or private links',async()=>{
   const cache=new Cache(); const never=()=>{throw Error('no origin');};
   let r=await serve(request(),env,{},cache,never);
   assert.equal(r.status,200);const home=await r.text();
-  assert.equal(home.match(/<h1 id="name">(.*?)<\/h1>/)[1].replace(/<[^>]+>/g,''),'Parker Koppenjan');assert.match(home,/href="\/status">Server Status</);
+  assert.equal(home.match(/<h1 id="name">(.*?)<\/h1>/)[1].replace(/<[^>]+>/g,''),'Parker Koppenjan');assert.match(home.replace(/<svg.*?<\/svg>/gs,'').replace(/<\/?span[^>]*>/g,''),/href="\/status">Server Status</);
   for(const a of ['me','press']) assert.match(home,new RegExp('href="mailto:'+a+'@parkerkoppenjan\\.dev"'));
   r=await serve(request('/status'),env,{},cache,never);
   assert.equal(r.status,200);const status=await r.text();for(const id of ['activity','readout','trend']) assert.match(status,new RegExp('id="'+id+'"'));
