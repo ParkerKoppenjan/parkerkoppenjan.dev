@@ -26,5 +26,3 @@ You don't need to repaint anything to run the site. If you want to, the code is 
 ## Credits
 
 Elevation data is from the U.S. Geological Survey, via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). The handwriting is traced from Nothing You Could Do by Kimberly Geswein. Font licenses are in [FONTS-LICENSE.txt](FONTS-LICENSE.txt).
-
-The bridge story in the project screenshot is made up.
