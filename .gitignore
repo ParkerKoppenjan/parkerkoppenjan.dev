@@ -1,0 +1,7 @@
+# written by cloud/build.py
+cloud/assets.mjs
+__pycache__/
+.pytest_cache/
+node_modules/
+secrets/
+.env

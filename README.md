@@ -1,0 +1,30 @@
+# parkerkoppenjan.dev
+
+[My homepage](https://parkerkoppenjan.dev). The background is an oil painting of the Three Sisters in Oregon, made in code from elevation data.
+
+[![The homepage](docs/homepage.jpg)](https://parkerkoppenjan.dev)
+
+The view is from the northwest on a winter evening, painted in about 52,000 simulated brush strokes. For the changing light, the same strokes are repainted at 48 stages of dusk and blended into a ten-second loop.
+
+![The painting as the light changes](docs/light.webp)
+
+My name and contact details are drawn as pen strokes, in roughly the order you'd write them. The ink spreads into the grooves of the paint. There's real text underneath, so you can still select and copy it.
+
+The rest is plain HTML, CSS and JavaScript on a Cloudflare Worker. The [status page](https://parkerkoppenjan.dev/status) charts my home server.
+
+## Running it
+
+With Python 3 and Node 24:
+
+```bash
+python3 cloud/build.py
+node cloud/preview.mjs    # http://127.0.0.1:18090/
+```
+
+You don't need to repaint anything to run the site. If you want to, the code is in `edge/art`: `render.sh` redoes the whole picture in about 40 minutes and needs ffmpeg and [Procedural Art](https://dogum.github.io/procedural-art/), which handles the terrain and the brush simulation.
+
+## Credits
+
+Elevation data is from the U.S. Geological Survey, via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). The handwriting is traced from Nothing You Could Do by Kimberly Geswein. Font licenses are in [FONTS-LICENSE.txt](FONTS-LICENSE.txt).
+
+The bridge story in the project screenshot is made up.

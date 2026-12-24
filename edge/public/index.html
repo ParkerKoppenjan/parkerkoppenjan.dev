@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parker Koppenjan</title>
+<meta name="description" content="Parker Koppenjan works with public records and data, and builds software to dig through them.">
+<link rel="canonical" href="https://parkerkoppenjan.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://parkerkoppenjan.dev/">
+<meta property="og:title" content="Parker Koppenjan">
+<meta property="og:description" content="Public records, data research and software.">
+<meta property="og:image" content="https://parkerkoppenjan.dev/three-sisters.jpg">
+<meta property="og:image:alt" content="Oil-style painting of Oregon’s Three Sisters at dusk">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#53658c">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/caslon.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/home.css">
+<script src="/home.js"></script>
+</head>
+<body>
+<main>
+  <section class="opening" aria-labelledby="name">
+    <div class="scene">
+      <div class="canvas" data-loop="/three-sisters.mp4" data-loop-tall="/three-sisters-tall.mp4">
+        <picture>
+          <source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="/three-sisters-tall.avif" width="900" height="2000">
+          <source media="(max-aspect-ratio: 1/1)" srcset="/three-sisters-tall.jpg" width="720" height="1600">
+          <source type="image/avif" srcset="/three-sisters-1600.avif 1600w, /three-sisters.avif 2400w" sizes="max(100vw, 178svh)">
+          <img src="/three-sisters.jpg" width="1600" height="900" fetchpriority="high" alt="Oil-style painting of Oregon’s Three Sisters at dusk. Rose light crosses three snow peaks above a dark forest with mist lying in the valley.">
+        </picture>
+      </div>
+    </div>
+    <svg class="wick" aria-hidden="true">
+      <filter id="nib" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation=".38"/></filter>
+      <filter id="nib-small" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation=".25"/></filter>
+      <filter id="wick" x="-15%" y="-40%" width="130%" height="180%"><feGaussianBlur stdDeviation="2.4 .5"/></filter>
+      <filter id="wick-small" x="-15%" y="-40%" width="130%" height="180%"><feGaussianBlur stdDeviation="1 .35"/></filter>
+      <filter id="dry" x="0" y="0" width="100%" height="100%"><feComponentTransfer><feFuncA type="table" tableValues="0 0 .04 .11 .2 .29 .4 .51 .62 .74 .87 1 1 1 1 1 1 1 1 1 1"/></feComponentTransfer></filter>
+    </svg>
+    <div class="ink"><div class="stain" aria-hidden="true"><div class="soak"></div></div><div class="words">
+      <h1 id="name" data-pen>Parker Koppenjan</h1>
+      <p class="lead" data-pen>I dig through public records, and build software to dig deeper.</p>
+      <address class="contact">
+        <dl>
+          <div>
+            <dt data-pen>Professional and general inquiries</dt>
+            <dd><a href="mailto:me@parkerkoppenjan.dev" data-pen>me@parkerkoppenjan.dev</a></dd>
+          </div>
+          <div>
+            <dt data-pen>Reporting, sources, and story inquiries</dt>
+            <dd><a href="mailto:press@parkerkoppenjan.dev" data-pen>press@parkerkoppenjan.dev</a></dd>
+          </div>
+        </dl>
+        <p data-pen>For sensitive matters, write first to arrange a secure channel.</p>
+      </address>
+    </div></div>
+    <div class="corner">
+      <a href="/status">Server Status</a>
+    </div>
+  </section>
+  <!-- selected-work -->
+</main>
+</body>
+</html>

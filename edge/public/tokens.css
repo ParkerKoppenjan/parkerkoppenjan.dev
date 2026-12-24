@@ -1,0 +1,44 @@
+@charset "UTF-8";
+/* Shared tokens for every page on parkerkoppenjan.dev and server.parkerkoppenjan.dev.
+   Fonts are self-hosted (SIL Open Font License; latin subsets from Google Fonts) because every page's CSP is self-only.
+   URLs are relative so the same file works under /ui/, the public root and /auth/. */
+@font-face { font-family: "Space Grotesk"; src: url(space-grotesk.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url(space-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url(space-mono-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Doto"; src: url(doto.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+
+/* Light: printed technical manual. Status text colours are darkened from the reference values to keep AA contrast on paper. */
+:root {
+  color-scheme: light;
+  --bg: #f5f5f5; --surface: #ffffff; --raised: #f0f0f0;
+  --line: #e4e4e4; --line-strong: #cccccc;
+  --faint: #8a8a8a; --muted: #616161; --ink: #1a1a1a; --display: #000000;
+  --accent: #d71921; --bad: #c4161d; --good: #2f7a42; --warn: #8a6a12;
+  --interactive: #007aff; --focus: #000000;
+  --backdrop: rgba(0, 0, 0, .6);
+  --sans: "Space Grotesk", "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Space Mono", "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --dots: "Doto", "Space Mono", monospace;
+  --ease: cubic-bezier(.25, .1, .25, 1);
+}
+/* Dark: instrument panel in a dark room. The same block applies before a script runs (system preference) and after an explicit choice. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000; --surface: #111111; --raised: #1a1a1a;
+    --line: #222222; --line-strong: #333333;
+    --faint: #777777; --muted: #999999; --ink: #e8e8e8; --display: #ffffff;
+    --bad: #ff5a5f; --good: #5db872; --warn: #d4a843;
+    --interactive: #5b9bf6; --focus: #ffffff;
+    --backdrop: rgba(0, 0, 0, .8);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #111111; --raised: #1a1a1a;
+  --line: #222222; --line-strong: #333333;
+  --faint: #777777; --muted: #999999; --ink: #e8e8e8; --display: #ffffff;
+  --bad: #ff5a5f; --good: #5db872; --warn: #d4a843;
+  --interactive: #5b9bf6; --focus: #ffffff;
+  --backdrop: rgba(0, 0, 0, .8);
+}

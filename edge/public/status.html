@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Server Status · Parker Koppenjan</title>
+<meta name="description" content="Live activity and 30-day history for Parker Koppenjan’s home server.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="activity.css">
+<link rel="stylesheet" href="status.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="wordmark" href="/">Parker Koppenjan</a>
+  <nav class="head-links" aria-label="Contact">
+    <a href="mailto:me@parkerkoppenjan.dev">Email</a>
+    <a href="mailto:press@parkerkoppenjan.dev">Press</a>
+  </nav>
+</header>
+<main>
+  <div class="top">
+  <div class="intro">
+    <p class="eyebrow">Live · home server</p>
+    <h1 data-scramble><span class="fallback">Server status</span></h1>
+  </div>
+  <div class="chart">
+    <div id="activity"></div>
+    <noscript><p class="fine">The chart requires JavaScript.</p></noscript>
+  </div>
+  <section class="readout" id="readout" aria-labelledby="readout-heading" hidden>
+    <h2 class="eyebrow" id="readout-heading">Last 30 days</h2>
+    <dl class="stats">
+      <div><dt>CPU avg</dt><dd data-k="cpu">&ndash;</dd></div>
+      <div><dt>CPU peak</dt><dd data-k="peak">&ndash;</dd></div>
+      <div><dt>Memory avg</dt><dd data-k="mem">&ndash;</dd></div>
+      <div><dt>Reporting</dt><dd data-k="up">&ndash;</dd></div>
+    </dl>
+    <div class="days" role="img" aria-label="Reporting by day"></div>
+    <div class="days-axis" aria-hidden="true"><span>30 days ago</span><span>Today</span></div>
+  </section>
+  <section class="trend" id="trend" aria-labelledby="trend-heading" hidden>
+    <div class="trend-head">
+      <h2 class="eyebrow" id="trend-heading">30 days by time of day &middot; CPU busy</h2>
+      <p class="trend-key" aria-hidden="true"><span>&lt;5%</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i><span>25%+</span><i class="now"></i><span>Now</span></p>
+      <p class="trend-read" aria-live="polite" hidden></p>
+    </div>
+    <svg class="trend-plot" role="img" aria-labelledby="trend-heading"></svg>
+    <div class="days-axis" aria-hidden="true"><span>30 days ago</span><span>Today</span></div>
+  </section>
+  </div>
+</main>
+<script src="activity.js"></script>
+<script src="status.js"></script>
+</body>
+</html>

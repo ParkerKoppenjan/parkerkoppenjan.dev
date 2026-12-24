@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import './binary-modules.mjs';
+const {serve, validate} = await import('./worker.mjs');
+const env={PUBLIC_HOST:'public.test',ORIGIN_HOST:'origin.test'};
+const data=()=>{let n=Math.floor(Date.now()/1000);return {schema:1,range:'24h',bucket_s:300,span_s:86400,generated:n,latest:[n,4,42],points:[[n-n%300,4,5,42]]};};
+class Cache { constructor(){this.value=null;} async match(){return this.value?.clone();} async put(k,v){this.value=v.clone();} }
+const request=(p='/',h='public.test')=>new Request('https://'+h+p);
+test('public assets/hosts/paths: no console or private links',async()=>{
+  const cache=new Cache(); const never=()=>{throw Error('no origin');};
+  let r=await serve(request(),env,{},cache,never);
+  assert.equal(r.status,200);const home=await r.text();
+  assert.equal(home.match(/<h1 id="name">(.*?)<\/h1>/)[1].replace(/<[^>]+>/g,''),'Parker Koppenjan');assert.match(home,/href="\/status">Server Status</);
+  for(const a of ['me','press']) assert.match(home,new RegExp('href="mailto:'+a+'@parkerkoppenjan\\.dev"'));
+  r=await serve(request('/status'),env,{},cache,never);
+  assert.equal(r.status,200);const status=await r.text();for(const id of ['activity','readout','trend']) assert.match(status,new RegExp('id="'+id+'"'));
+  for(const p of ['/projects.json','/constructor','/status.html','/home.css?x=1','/jobs','/query','/datasette/','/artifacts/x','/data/activity-24h.json?x=1','/__aggregate_cache/24h']) assert.equal((await serve(request(p),env,{},cache,never)).status,404);
+  assert.equal((await serve(request('/','evil.test'),env,{},cache,never)).status,404);
+  assert.equal((await serve(request('/','www.public.test'),env,{},cache,never)).status,308);
+});
+test('live, cache, outage, eviction and malicious upstream',async()=>{
+  const cache=new Cache(); let calls=0;const p=data();
+  const fetcher=async(url,options)=>{calls++;assert.equal(options.redirect,'manual');return new Response(JSON.stringify(p));};
+  let r=await serve(request('/data/activity-24h.json'),env,{},cache,fetcher);
+  assert.deepEqual(await r.json(),p);
+  await serve(request('/data/activity-24h.json'),env,{},cache,fetcher); assert.equal(calls,1);
+  cache.value=new Response(JSON.stringify(p),{headers:{'x-px-fetched':'0'}});
+  r=await serve(request('/data/activity-24h.json'),env,{},cache,async()=>{throw Error('private URL + secret');});
+  assert.deepEqual(await r.json(),p); // original ages never refreshed
+  const empty=new Cache();
+  r=await serve(request('/data/activity-24h.json'),env,{},empty,async()=>new Response(JSON.stringify({...p,jobs:['LEAK_SENTINEL']})));
+  assert.equal(r.status,503); assert.equal(await r.text(),'');assert.equal(await empty.value.clone().text(),'');
+  r=await serve(request('/data/activity-24h.json'),env,{},empty,async()=>new Response('secret'.repeat(30000)));
+  assert.equal(r.status,503);
+  assert.throws(()=>validate({...p,latest:[p.generated+600,3,40]},'24h'));
+});
+
+test('redirects fail closed with only a bounded availability code',async()=>{
+  const r=await serve(request('/data/activity-24h.json'),env,{},new Cache(),async()=>
+    new Response('private upstream error',{status:302,headers:{Location:'https://private.test/'}}));
+  assert.equal(r.status,503);assert.equal(await r.text(),'');
+  assert.equal(r.headers.get('x-px-feed-state'),'origin-http-302');
+  assert.equal(r.headers.get('location'),null);
+});
+
+test('pages: shared-link parameters, one status address, every linked asset served',async()=>{
+  const get=p=>serve(request(p),env,{},new Cache(),()=>{throw Error('no origin');});
+  for(const p of ['/?utm_source=x','/status?fbclid=1']) assert.equal((await get(p)).status,200);
+  const r=await get('/status/');assert.equal(r.status,308);assert.equal(r.headers.get('location'),'https://public.test/status');
+  for(const p of ['/','/status']){
+    const text=await (await get(p)).text();
+    const refs=[...text.matchAll(/(?:src|href|data-loop|data-loop-tall)="([^":]+)"/g)].map(m=>m[1]).concat([...text.matchAll(/srcset="([^"]+)"/g)].flatMap(m=>m[1].split(',').map(s=>s.trim().split(' ')[0])));
+    assert.ok(refs.length>4);
+    for(const u of refs) assert.equal((await get(new URL(u,'https://public.test'+p).pathname)).status,200,p+' -> '+u);
+    for(const s of text.matchAll(/href="([^"]+\.css)"/g)){
+      const css=await (await get(new URL(s[1],'https://public.test'+p).pathname)).text();
+      for(const u of css.matchAll(/url\(["']?([^)"']+)/g)) assert.equal((await get(new URL(u[1],'https://public.test/').pathname)).status,200,s[1]+' -> '+u[1]);
+    }
+  }
+});
+
+test('film: whole, partial, conditional and impossible ranges',async()=>{
+  const ask=(path,headers={},method='GET')=>serve(new Request('https://public.test'+path,{headers,method}),env,{},new Cache(),null);
+  const film=(await (await ask('/')).text()).match(/data-loop="([^"]+)"/)[1];
+  assert.match(film,/^\/three-sisters-[0-9a-f]{8}\.mp4$/);
+  assert.equal((await ask(film)).headers.get('cache-control'),'public, max-age=31536000, immutable');
+  assert.equal((await ask('/caslon.woff2')).headers.get('cache-control'),'public, max-age=3600');
+  const get=(headers,method)=>ask(film,headers,method);
+  let r=await get();const all=new Uint8Array(await r.arrayBuffer()),etag=r.headers.get('etag');
+  assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'video/mp4');assert.equal(r.headers.get('accept-ranges'),'bytes');
+  assert.match(r.headers.get('content-security-policy'),/media-src 'self'/);
+  r=await get({Range:'bytes=0-1'});assert.equal(r.status,206);assert.equal(r.headers.get('content-range'),`bytes 0-1/${all.length}`);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()),all.slice(0,2));
+  r=await get({Range:'bytes=-5'});assert.deepEqual(new Uint8Array(await r.arrayBuffer()),all.slice(-5));
+  r=await get({Range:'bytes=10-'});assert.equal((await r.arrayBuffer()).byteLength,all.length-10);
+  assert.equal((await get({Range:`bytes=${all.length}-`})).status,416);
+  assert.equal((await get({Range:'bytes=0-1','If-Range':'"old"'})).status,200);
+  assert.equal((await get({'If-None-Match':etag})).status,304);
+  r=await get({},'HEAD');assert.equal(r.headers.get('content-length'),String(all.length));assert.equal((await r.arrayBuffer()).byteLength,0);
+});

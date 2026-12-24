@@ -1,0 +1,82 @@
+/* Server-activity chart (shared by the public page and the private console). Requires tokens.css.
+   Series are told apart by line style, not hue: CPU is a solid display-weight line, memory a dashed secondary line.
+   Status colours are reserved for the feed state and always paired with an icon and a label. */
+.pxa {
+  --pxa-surface: var(--surface); --pxa-ink: var(--display); --pxa-ink2: var(--muted); --pxa-muted: var(--muted);
+  --pxa-grid: var(--line); --pxa-axis: var(--line-strong); --pxa-border: var(--line);
+  --pxa-s1: var(--display); --pxa-s2: var(--muted);
+  --pxa-good: #4a9e5c; --pxa-warn: #d4a843; --pxa-crit: #d71921;
+  font: 400 15px/1.45 var(--sans); color: var(--pxa-ink);
+}
+.pxa * { box-sizing: border-box; }
+.pxa-card { position: relative; padding: 20px 20px 14px; background: var(--pxa-surface); border: 1px solid var(--pxa-border); border-radius: 12px; }
+.pxa-top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.pxa-status { display: inline-flex; align-items: center; gap: 8px; font: 400 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.pxa-icon { width: 14px; height: 14px; flex: none; }
+.pxa-fresh { margin-top: 4px; color: var(--pxa-ink2); font: 400 11px/1.4 var(--mono); }
+.pxa-ranges { display: inline-flex; gap: 0; padding: 3px; border: 1px solid var(--pxa-axis); border-radius: 999px; }
+.pxa-ranges button {
+  min-height: 32px; padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--pxa-ink2);
+  font: 400 10.5px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+  transition: background-color .2s cubic-bezier(.25, .1, .25, 1), color .2s cubic-bezier(.25, .1, .25, 1);
+}
+.pxa-ranges button:hover { color: var(--pxa-ink); }
+.pxa-ranges button[aria-pressed="true"] { background: var(--pxa-ink); color: var(--bg); }
+.pxa-ranges button:focus-visible, .pxa-plot:focus-visible, .pxa details summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pxa-legend { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0 0 10px; color: var(--pxa-ink2); font: 400 11px/1.4 var(--mono); letter-spacing: .04em; }
+.pxa-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.pxa-legend b { color: var(--pxa-ink); font-weight: 400; font-size: 13px; }
+.pxa-key { display: inline-block; width: 18px; height: 0; border-top: 2px solid; }
+.pxa-key.s1 { border-color: var(--pxa-s1); } .pxa-key.s2 { border-color: var(--pxa-s2); border-top-style: dashed; }
+.pxa-plot text.pxa-empty { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; } .pxa-pad { padding: 8px 12px; }
+.pxa-plotwrap { position: relative; transition: opacity .2s; }
+.pxa-plotwrap[data-dim="1"] { opacity: .5; }
+.pxa-plotwrap[data-busy="1"] { opacity: .65; }
+.pxa-plot { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.pxa-plot text { fill: var(--pxa-muted); font: 400 10px var(--mono); }
+.pxa-grid line { stroke: var(--pxa-grid); stroke-width: 1; }
+.pxa-axis line { stroke: var(--pxa-axis); stroke-width: 1; }
+.pxa-line { fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: square; }
+.pxa-line.m { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pxa-area { display: none; }
+.pxa-dot { stroke: var(--pxa-surface); stroke-width: 2; }
+.pxa-cross { stroke: var(--pxa-axis); stroke-width: 1; stroke-dasharray: 2 3; }
+.pxa-tip {
+  position: absolute; z-index: 2; min-width: 176px; padding: 10px 12px; pointer-events: none;
+  background: var(--pxa-surface); color: var(--pxa-ink); border: 1px solid var(--pxa-axis); border-radius: 8px;
+  font: 400 11.5px/1.5 var(--mono);
+}
+.pxa-tip[hidden] { display: none; }
+.pxa-tip .t { margin-bottom: 6px; color: var(--pxa-ink2); letter-spacing: .04em; text-transform: uppercase; font-size: 10.5px; }
+.pxa-tip .r { display: flex; align-items: center; gap: 8px; }
+.pxa-tip .r b { min-width: 3.6em; font-weight: 700; }
+.pxa-tip .r small { color: var(--pxa-ink2); font-size: 10.5px; }
+.pxa-note { margin: 10px 0 0; color: var(--pxa-ink2); font-size: 12.5px; line-height: 1.55; }
+.pxa details { margin-top: 10px; color: var(--pxa-ink2); font-size: 13px; }
+.pxa details summary { width: fit-content; cursor: pointer; font: 400 10.5px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.pxa .pxa-scroll { max-height: 260px; overflow: auto; margin-top: 8px; border: 1px solid var(--pxa-border); border-radius: 8px; }
+.pxa table { width: 100%; border-collapse: collapse; font: 400 11.5px/1.5 var(--mono); }
+.pxa th, .pxa td { padding: 4px 12px; text-align: right; white-space: nowrap; }
+.pxa th:first-child, .pxa td:first-child { text-align: left; }
+.pxa thead th { position: sticky; top: 0; background: var(--pxa-surface); color: var(--pxa-ink2); border-bottom: 1px solid var(--pxa-axis); font-weight: 400; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.pxa td { color: var(--pxa-ink2); border-top: 1px solid var(--pxa-grid); font-variant-numeric: tabular-nums; }
+/* Dot-matrix variant (opts.style = 'matrix'). */
+.pxa-m0 { fill: var(--pxa-grid); opacity: .6; }
+.pxa-m1 { fill: var(--pxa-s1); }
+.pxa-m2 { fill: var(--pxa-s1); opacity: .42; }
+.pxa-m3 { fill: none; stroke: var(--pxa-s2); stroke-width: 1.25; }
+.pxa-matrix .pxa-key { width: 8px; height: 8px; border: 0; border-radius: 1px; }
+.pxa-matrix .pxa-key.s1 { background: var(--pxa-s1); }
+.pxa-matrix .pxa-key.s3 { background: var(--pxa-s1); opacity: .42; }
+.pxa-matrix .pxa-key.s2 { background: none; border: 1.25px solid var(--pxa-s2); }
+.pxa-d0 { fill: var(--pxa-grid); opacity: .7; }
+.pxa-d1 { fill: var(--pxa-s1); }
+.pxa-d2 { fill: var(--pxa-s1); opacity: .5; }
+.pxa-d3 { fill: var(--pxa-s2); }
+.pxa-dots .pxa-key { width: 7px; height: 7px; border-radius: 50%; }
+.pxa-dots .pxa-key.s2 { background: var(--pxa-s2); border: 0; }
+.pxa-tabled .pxa-plotwrap, .pxa-tabled .pxa-note { display: none; }
+.pxa-tabled details { margin-top: 0; }
+@media (max-width: 520px) { .pxa-card { padding: 14px 12px 10px; } .pxa-top { flex-direction: column; align-items: flex-start; } }
+@media (forced-colors: active) { .pxa-line { stroke: CanvasText; } }
+@media (prefers-reduced-motion: reduce) { .pxa-plotwrap, .pxa-ranges button { transition: none; } }

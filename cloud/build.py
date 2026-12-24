@@ -1,0 +1,197 @@
+"""Build public assets from the explicit allowlist; never walks research data or secrets.
+
+Text goes into assets.mjs. Fonts, pictures and the film are uploaded beside it as binary modules, so the
+Worker holds them as ready bytes and never spends its small CPU allowance decoding base64.
+"""
+import hashlib
+import html
+import json
+import math
+import random
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC = "edge/public/"
+PAGES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/status": ("status.html", "text/html; charset=utf-8"),
+}
+TEXT = {
+    "home.css": "text/css", "home.js": "text/javascript", "favicon.svg": "image/svg+xml",
+    # The status page keeps its own copies: the console's activity.js and activity.css are an older variant.
+    "tokens.css": "text/css", "status.css": "text/css", "activity.css": "text/css",
+    "activity.js": "text/javascript", "status.js": "text/javascript",
+}
+BINARY = {
+    "caslon.woff2": "font/woff2",
+    "space-grotesk.woff2": "font/woff2", "space-mono-400.woff2": "font/woff2", "space-mono-700.woff2": "font/woff2",
+    "doto.woff2": "font/woff2",
+    "three-sisters.avif": "image/avif", "three-sisters-1600.avif": "image/avif", "three-sisters.jpg": "image/jpeg",
+    "three-sisters-tall.avif": "image/avif", "three-sisters-tall.jpg": "image/jpeg", "three-sisters-tall.mp4": "video/mp4",
+    "three-sisters.mp4": "video/mp4", "creep.avif": "image/avif", "creep-tall.avif": "image/avif",
+}
+STAMPED = {"image/avif", "video/mp4"}  # the JPEGs and fonts keep plain names: link previews and preloads point at them
+MARK = "<!-- selected-work -->"
+MORE = '    <a class="more" href="#projects">Projects<svg viewBox="0 0 22 11" aria-hidden="true"><path d="M1.5 1.2C5 4 8.4 6.9 11.2 9.8C13.7 6.7 17 3.6 20.6 .9"/></svg></a>\n'
+NIB = 68  # thousandths of the letter size
+FULL = 6  # projects shown with their sentence and picture; older ones become a line in a list
+PICTURES = "edge/work/"
+LIMIT = 16_000_000  # our own ceiling: Workers accepts 64 MiB, free plan included, but a small Worker starts faster
+
+
+def frame(data):
+    """Width and height of an AVIF, read from its own header, so the page can hold the picture's place while it loads."""
+    at = data.find(b"ispe")
+    if data[4:12] != b"ftypavif" or at < 0:
+        raise ValueError("Project pictures must be AVIF; make them with edge/art/picture.py")
+    return int.from_bytes(data[at + 8:at + 12], "big"), int.from_bytes(data[at + 12:at + 16], "big")
+
+
+def address(path, data):
+    """Where a picture or film is served. Browsers keep these for good, so the address carries a fingerprint of the
+    contents: a changed file gets a new one and shows at once."""
+    stem, kind = path.rsplit(".", 1)
+    return f"/{stem}-{hashlib.sha256(data).hexdigest()[:8]}.{kind}"
+
+
+def addressed(text):
+    """Point a page or script at the painting, its film and its relief under their fingerprinted addresses."""
+    for name, mime in BINARY.items():
+        if mime in STAMPED:
+            text = re.sub(rf"(?<=[\"'( ])/{re.escape(name)}(?=[\"') ])", address(name, (ROOT / PUBLIC / name).read_bytes()), text)
+    return text
+
+
+def selected_work(projects, pictures=None):
+    """The section for real projects, or nothing at all: no heading, no placeholder. In the order of the file, newest
+    first: the first six in full, the rest a line each."""
+    pictures = pictures or ROOT / PICTURES
+    if not isinstance(projects, list):
+        raise ValueError("projects.json must hold a list")
+    full, older = [], []
+    for p in projects:
+        if set(p) - {"title", "url", "summary", "kind", "year", "picture", "alt"} or not all(str(p.get(k, "")).strip() for k in ("title", "summary")):
+            raise ValueError("Each project needs title and summary; url, kind, year, picture and alt are optional")
+        if "url" in p and (not p["url"].startswith(("https://", "/")) or p["url"].startswith("//")):
+            raise ValueError("Project links must be https or a path on this site")
+        e = {k: html.escape(str(v)) for k, v in p.items()}
+        title, picture = f'<a href="{e["url"]}">{e["title"]}</a>' if "url" in p else f'<span>{e["title"]}</span>', ""
+        if "picture" in p:
+            if not re.fullmatch(r"[a-z0-9-]+", str(p["picture"])) or not str(p.get("alt", "")).strip():
+                raise ValueError("A picture is named in lower-case letters, digits and hyphens, and needs alt text that says what it shows")
+            data = (pictures / f'{p["picture"]}.avif').read_bytes()
+            w, h = frame(data)
+            tag, link = ("a", f' href="{e["url"]}" tabindex="-1"') if "url" in p else ("span", "")
+            picture = (f'        <{tag} class="picture"{link}><img src="{address(f'work/{p["picture"]}.avif', data)}" width="{w}" height="{h}" '
+                       f'loading="lazy" decoding="async" alt="{e["alt"]}"></{tag}>\n')
+        note = ", ".join(e[k] for k in ("kind", "year") if e.get(k))
+        note = f"<small>{note}</small>" if note else ""
+        if len(full) < FULL:
+            full.append(f'      <li>\n        <div><h2>{title}</h2><p>{e["summary"]}</p>{note}</div>\n{picture}      </li>\n')
+        else:
+            older.append(f'      <li>{title}{note}</li>\n')
+    if not full:
+        return ""
+    return ('<section class="work" id="projects" aria-label="Projects">\n    <ol class="full">\n' + "".join(full) + "    </ol>\n"
+            + ('    <ol class="older">\n' + "".join(older) + "    </ol>\n" if older else "") + "  </section>")
+
+
+def handwrite(text, hand):
+    """Draw the words of every element marked data-pen as pen strokes, in writing order.
+
+    The words stay in the page as ordinary text, unseen under the ink, so links, copying, find and screen readers
+    work as before. home.js only replays the strokes; without it the ink is simply there.
+    One pen wrote all of it, so its line is heavier for its size in the smaller words.
+    """
+    glyphs, rng = hand["glyphs"], random.Random(7)
+
+    def stroke(points, wide=1.0):
+        """One pull of the pen as short pieces, each as wide as the pressure on it: heavier going down than up,
+        a little pool where the nib lands, thin where it leaves."""
+        a, *rest = points
+        if len(rest) < 2:
+            return f'<g><path stroke-width="{NIB * wide:.0f}" d="M{a[0]} {a[1]}L{rest[0][0]} {rest[0][1]}"/></g>'
+        ends = [((p[0] + q[0]) // 2, (p[1] + q[1]) // 2) for p, q in zip(rest, rest[1:])][:-1] + [rest[-1]]
+        steps = [math.dist(p, q) for p, q in zip([a] + ends, ends)]
+        total, done, at, drift, pieces = sum(steps) or 1, 0, a, rng.uniform(-.08, .08), []
+        for control, end, step in zip(rest, ends, steps):
+            down = (end[1] - at[1]) / (step or 1)
+            press = 1 + drift + .20 * down + .22 * max(0, 1 - done / 60) - .45 * max(0, 1 - (total - done - step / 2) / 110)
+            width = round(NIB * wide * press / 14) * 14
+            if not pieces or pieces[-1][0] != width:
+                pieces.append((width, [f"M{at[0]} {at[1]}Q"]))
+            pieces[-1][1].append(f"{control[0]} {control[1]} {end[0]} {end[1]} ")
+            at, done = end, done + step
+        return "<g>" + "".join(f'<path stroke-width="{w}" d="{"".join(d).strip()}"/>' for w, d in pieces) + "</g>"
+
+    def word(w, link, wide):
+        x, strokes, letters, drift = 0, [], html.unescape(w), rng.uniform(-2.2, 2.2)
+        for i, c in enumerate(letters):
+            advance, lines = glyphs[c]
+            # No two letters alike: each leans, stretches and bends a little, and the line wanders under the word.
+            lean, wide_, tall, lift = rng.uniform(-.07, .07), rng.uniform(.93, 1.07), rng.uniform(.93, 1.06), rng.uniform(-11, 11) + drift * i
+            bend, sway, p1, p2 = rng.uniform(6, 15), rng.uniform(6, 15), rng.uniform(0, 6.3), rng.uniform(0, 6.3)
+            for line in lines:
+                strokes.append([(round(x + px * wide_ - lean * py + bend * math.sin(py / 95 + p1)),
+                                 round(py * tall + lift + sway * math.sin(px / 105 + p2))) for px, py in line])
+            x += round(advance * wide_) + hand["kern"].get(letters[i:i + 2], 0) + rng.randint(-10, 10)
+        if link:
+            n = round(x / 700)
+            strokes.append([(round(-10 + (x + 25) * t / n), round(190 - 16 * t / n + rng.uniform(-9, 9))) for t in range(n + 1)])
+        ink = "".join(stroke(s, wide) for s in strokes)
+        return (f'<span class="pen"><span>{w}</span><svg width="{x / 1000:g}em" height="1em" viewBox="0 -800 {x} 1000" '
+                f'aria-hidden="true">{ink}</svg></span>')
+
+    return re.sub(r"(<(\w+)\b[^>]*?) data-pen(>)([^<]+)(?=</\2>)",
+                  lambda m: m[1] + m[3] + " ".join(word(w, m[2] == "a", 1 if "h1" == m[2] or "lead" in m[1] else 1.32) for w in m[4].split()), text)
+
+
+def page(name, public=None):
+    public = public or ROOT / PUBLIC
+    text = (public / name).read_text(encoding="utf-8")
+    if name == "index.html":
+        if text.count(MARK) != 1:
+            raise ValueError("index.html must hold one selected-work mark")
+        work = selected_work(json.loads((public / "projects.json").read_text(encoding="utf-8")))
+        text = handwrite(text, json.loads((public / "hand.json").read_text(encoding="utf-8")))
+        if work:  # Server Status moves to the foot of the page, and a cue that there is more below takes its place
+            corner = re.search(r' *<div class="corner">.*?</div>\n', text, re.S)[0]
+            text = text.replace(corner, MORE).replace("<main>", '<main class="with-work">')
+            work += "\n" + corner.replace("\n    ", "\n  ")[2:].rstrip("\n")
+        text = text.replace("  " + MARK + "\n", "  " + work + "\n" if work else "")
+    return text
+
+
+def binaries():
+    """Module name -> file, as uploaded beside worker.mjs and assets.mjs."""
+    projects = json.loads((ROOT / PUBLIC / "projects.json").read_text(encoding="utf-8"))
+    pictures = {f'work-{p["picture"]}.avif': ROOT / PICTURES / f'{p["picture"]}.avif' for p in projects[:FULL] if "picture" in p}
+    return {name: ROOT / PUBLIC / name for name in BINARY} | pictures
+
+
+def build():
+    public = ROOT / PUBLIC
+    assets = {url: [mime, addressed(page(name))] for url, (name, mime) in PAGES.items()}
+    assets |= {"/" + name: [mime, addressed((public / name).read_text(encoding="utf-8"))] for name, mime in TEXT.items()}
+    lines = ["// Generated by cloud/build.py; explicit public files only."]
+    entries, size = [], 0
+    for i, (name, path) in enumerate(binaries().items()):
+        data = path.read_bytes()
+        mime = BINARY.get(name, "image/avif")
+        url = address(name if name in BINARY else f"work/{path.name}", data) if mime in STAMPED else "/" + name
+        size += len(data)
+        lines.append(f"import b{i} from {json.dumps('./' + name)};")
+        entries.append(f"{json.dumps(url)}:[{json.dumps(mime)},b{i},{json.dumps(hashlib.sha256(data).hexdigest()[:16])}]")
+    text = json.dumps(assets, ensure_ascii=True)
+    size += len(text.encode())
+    if size > LIMIT:
+        raise ValueError(f"Public bundle is {size} bytes; the ceiling here is {LIMIT}")
+    lines += [f"export const assets = {text};", "export const files = {" + ",".join(entries) + "};", ""]
+    target = ROOT / "cloud/assets.mjs"
+    target.write_text("\n".join(lines), encoding="utf-8")
+    return target
+
+
+if __name__ == "__main__":
+    print(build())
