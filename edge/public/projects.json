@@ -4,7 +4,7 @@
     "summary": "A phone that looks for stories in public records, then tries to prove them wrong.",
     "kind": "Software",
     "year": 2026,
-    "picture": "research-server",
+    "live": "research-server",
     "alt": "A sample story in the server, “One engineer signed 14 bridge inspections in a single day,” with three claims: one checked, one contradicted by its source and one still awaiting verification"
   }
 ]

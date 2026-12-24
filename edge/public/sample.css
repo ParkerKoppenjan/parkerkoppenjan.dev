@@ -1,0 +1,85 @@
+/* A working sample of the research server, inside a print on the homepage. Its colours and type are the server's own. Every
+   size is in em of one size that follows the print's width, down to what a thumb and an eye need on a phone. */
+@font-face { font-family: "Plex Sans"; src: url(plex-sans.woff2) format("woff2"); font-weight: 400 700; font-stretch: 88%; font-display: swap; }
+@font-face { font-family: "Plex Mono"; src: url(plex-mono.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
+.screen {
+  --s-ground: #0b0d0f; --s-panel: #121417; --s-raised: #22262b; --s-line: #3a4048; --s-text: #d3d2cd; --s-bright: #f3f1ec; --s-dim: #a9aeb3; --s-amber: #f0a33a; --s-link: #7db7ff; --s-link-line: #7db7ff80;
+  --s-ok: #5dc983; --s-bad: #c9332a; --s-white: #ffffff; --s-warn: #e9bd35; --s-warn-ink: #14100a; --s-note: #2b2409; --s-edge: #f2cb4e;
+  --s-sans: "Plex Sans", "IBM Plex Sans Condensed", system-ui, sans-serif; --s-mono: "Plex Mono", Consolas, monospace;
+  font: 400 clamp(13.5px, 1.95cqi, 34px)/1.5 var(--s-sans); font-stretch: 88%; padding: 1.75em; background: var(--s-ground); color: var(--s-text); word-spacing: normal;
+}
+.screen p, .screen h3, .screen h4, .screen ol, .screen dl, .screen dd { margin: 0; padding: 0; }
+.screen svg { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.screen .solid { fill: currentColor; stroke: none; }
+.screen code, .screen .meta { font: 400 .86em/1.55 var(--s-mono); color: var(--s-dim); }
+.screen .flag { display: flex; align-items: center; gap: .45em; font-size: .9em; font-weight: 500; }
+.screen .flag svg { color: var(--s-bright); }
+.screen h3 { margin: .25em 0 .3em; font-size: 1.6em; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; color: var(--s-bright); text-wrap: balance; }
+.screen h4 { margin: 1.2em 0 .15em; font-size: .87em; font-weight: 600; color: var(--s-amber); }
+.screen h4:first-child { margin-top: 0; }
+.screen .says { font-size: 1.1em; font-weight: 600; line-height: 1.35; color: var(--s-bright); }
+
+.screen button { margin: 0; border: 0; background: none; color: inherit; font: inherit; font-stretch: inherit; cursor: pointer; }
+.screen > [role=tablist] { display: grid; grid-template-columns: repeat(4, 1fr); margin: 1.2em 0 1.4em; border: 1px solid var(--s-line); background: var(--s-panel); }
+.screen > [role=tablist] button { min-height: 2.8em; padding: 0 .3em; border-bottom: 2px solid transparent; font-weight: 500; }
+.screen > [role=tablist] button + button { border-left: 1px solid var(--s-line); }
+.screen > [role=tablist] button span { margin-left: .4em; font: 400 .82em var(--s-mono); color: var(--s-dim); }
+.screen > [role=tablist] [aria-selected=true] { border-bottom-color: var(--s-amber); background: var(--s-raised); color: var(--s-amber); font-weight: 600; }
+.screen > [role=tablist] [aria-selected=true] span { color: inherit; }
+.screen [role=tablist] button:hover { color: var(--s-bright); }
+.screen .stack [role=tablist] { display: flex; flex-wrap: wrap; gap: 0 1.3em; margin-bottom: 1.1em; }
+.screen .stack [role=tablist] button { min-height: 2.2em; padding: 0; border-bottom: 2px solid transparent; color: var(--s-dim); }
+.screen .stack [role=tablist] [aria-selected=true] { border-color: var(--s-amber); color: var(--s-amber); font-weight: 600; }
+/* Every page of the sample lies in the same place, so the print keeps its size when one replaces another. */
+.stack { display: grid; }
+.stack > * { grid-area: 1 / 1; min-width: 0; }
+.stack > .off, .stack > .off * { visibility: hidden; }
+
+.screen a { display: inline-flex; align-items: center; gap: .5em; font-size: 1.04em; font-weight: 500; color: var(--s-link); text-decoration: underline var(--s-link-line) 1px; text-underline-offset: .2em; }
+.screen a:hover { text-decoration-color: currentColor; }
+.screen p > a { margin-top: .9em; }
+.screen :focus-visible { outline: 2px solid var(--s-amber); outline-offset: 2px; }
+.screen .top { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .7em; font-size: .87em; font-weight: 500; color: var(--s-dim); }
+.screen :is(.ok, .bad, .warn) { display: inline-flex; align-items: center; gap: .4em; color: var(--s-text); }
+.screen .ok svg { color: var(--s-ok); }
+.screen :is(.bad, .warn) { padding: .05em .55em; font-weight: 600; }
+.screen .bad { background: var(--s-bad); color: var(--s-white); }
+.screen .warn { background: var(--s-warn); color: var(--s-warn-ink); }
+.claim { padding: .95em 0 .55em; border-top: 1px solid var(--s-line); }
+.claim:first-child { padding-top: 0; border-top: 0; }
+.claim .says { margin: .2em 0 .45em; }
+.claim .source { display: grid; justify-items: start; }
+.claim .source code { margin-left: 1.9em; }
+.screen .empty { padding: .55em 1em; border: 1px solid var(--s-edge); background: var(--s-note); font-size: .93em; }
+.screen summary { display: flex; align-items: center; min-height: 2.1em; width: fit-content; font-size: .92em; font-weight: 500; color: var(--s-dim); cursor: pointer; list-style: none; }
+.screen summary::-webkit-details-marker { display: none; }
+.screen summary::before { content: "+"; width: 1.35em; font-family: var(--s-mono); }
+.screen [open] > summary::before { content: "\2212"; }
+.screen summary:hover { color: var(--s-bright); }
+.screen details > div { padding: 0 0 .5em 1.25em; }
+.screen details ol { padding-left: 1.2em; list-style: decimal; }
+.screen dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .45em 1.2em; }
+.screen dt { color: var(--s-dim); }
+.screen .says + dl { margin: .9em 0 .5em; }
+.revisions { list-style: none; }
+.revisions li { padding: .55em 0 .1em; border-top: 1px solid var(--s-line); }
+.revisions li:first-child { padding-top: 0; border-top: 0; }
+.revisions strong { color: var(--s-bright); font-weight: 600; }
+.screen del { color: var(--s-dim); }
+.screen ins { color: var(--s-ok); text-decoration: none; }
+.round { padding-left: 1.4em; border-left: 1px solid var(--s-line); }
+/* On a phone the print keeps to about half the screen: each page shows its essentials, and nothing folds out of a list. */
+@container (max-width: 420px) {
+  .screen { padding: 1em 1.05em .8em; line-height: 1.4; }
+  .screen h3 { font-size: 1.35em; }
+  .screen :is(.more-room, .claim details, .claim code, .revisions details), .screen > [role=tablist] button span { display: none; }
+  .screen > [role=tablist] { margin: .8em 0 .9em; }
+  .screen .stack [role=tablist] { margin-bottom: .5em; }
+  .screen h4 { margin-top: .7em; }
+  .screen p > a { margin-top: .3em; }
+  .claim { padding: .55em 0 .3em; }
+  .claim .says { margin: .1em 0 0; font-size: 1.04em; }
+  .screen .empty { margin: .35em 0 .2em; padding: .25em .7em; }
+  .revisions li { padding: .45em 0; }
+}
+@media (pointer: coarse) { .screen > [role=tablist] button { min-height: 42px; } .screen .stack [role=tablist] button, .screen summary { min-height: 36px; } .screen a { min-height: 32px; } }

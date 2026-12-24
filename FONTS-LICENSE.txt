@@ -4,6 +4,7 @@ caslon.woff2: Copyright 2020 The Libre Caslon Condensed Project Authors (https:/
 space-grotesk.woff2: Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 space-mono-400.woff2, space-mono-700.woff2: Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
 doto.woff2: Copyright 2024-2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+plex-sans.woff2, plex-mono.woff2: Copyright 2017 IBM Corp. with Reserved Font Name "Plex" (https://github.com/IBM/plex)
 hand.json, from Nothing You Could Do by Kimberly Geswein: Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com). This Font Software is licensed under the SIL Open Font License, Version 1.1.  This license available with a FAQ at:  http://scripts.sil.org/OFL
 
 -----------------------------------------------------------

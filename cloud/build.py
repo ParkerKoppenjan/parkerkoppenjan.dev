@@ -18,13 +18,13 @@ PAGES = {
     "/status": ("status.html", "text/html; charset=utf-8"),
 }
 TEXT = {
-    "home.css": "text/css", "home.js": "text/javascript", "favicon.svg": "image/svg+xml",
+    "home.css": "text/css", "home.js": "text/javascript", "sample.css": "text/css", "sample.js": "text/javascript", "favicon.svg": "image/svg+xml",
     # The status page keeps its own copies: the console's activity.js and activity.css are an older variant.
     "tokens.css": "text/css", "status.css": "text/css", "activity.css": "text/css",
     "activity.js": "text/javascript", "status.js": "text/javascript",
 }
 BINARY = {
-    "caslon.woff2": "font/woff2",
+    "caslon.woff2": "font/woff2", "plex-sans.woff2": "font/woff2", "plex-mono.woff2": "font/woff2",
     "space-grotesk.woff2": "font/woff2", "space-mono-400.woff2": "font/woff2", "space-mono-700.woff2": "font/woff2",
     "doto.woff2": "font/woff2",
     "three-sisters.avif": "image/avif", "three-sisters-1600.avif": "image/avif", "three-sisters.jpg": "image/jpeg",
@@ -74,12 +74,17 @@ def selected_work(projects, pictures=None):
         raise ValueError("projects.json must hold a list")
     full, older = [], []
     for p in projects:
-        if set(p) - {"title", "url", "summary", "kind", "year", "picture", "alt"} or not all(str(p.get(k, "")).strip() for k in ("title", "summary")):
-            raise ValueError("Each project needs title and summary; url, kind, year, picture and alt are optional")
+        if set(p) - {"title", "url", "summary", "kind", "year", "picture", "live", "alt"} or not all(str(p.get(k, "")).strip() for k in ("title", "summary")):
+            raise ValueError("Each project needs title and summary; url, kind, year, picture or live, and alt are optional")
         if "url" in p and (not p["url"].startswith(("https://", "/")) or p["url"].startswith("//")):
             raise ValueError("Project links must be https or a path on this site")
         e = {k: html.escape(str(v)) for k, v in p.items()}
         title, picture = f'<a href="{e["url"]}" data-pen="{{}}">{e["title"]}</a>' if "url" in p else f'<span data-pen="{{}}">{e["title"]}</span>', ""
+        if "live" in p:  # a working sample in place of a picture: our own page fragment, edge/work/<name>.html
+            if not re.fullmatch(r"[a-z0-9-]+", str(p["live"])) or not str(p.get("alt", "")).strip() or "picture" in p:
+                raise ValueError("A live sample is named in lower-case letters, digits and hyphens, needs alt text, and takes the place of a picture")
+            sample = (pictures / f'{p["live"]}.html').read_text(encoding="utf-8")
+            picture = f'        <div class="picture live" role="group" aria-label="{e["alt"]}"><div class="sheet">{sample}</div><i class="tack"></i><i class="tack"></i></div>\n'
         if "picture" in p:
             if not re.fullmatch(r"[a-z0-9-]+", str(p["picture"])) or not str(p.get("alt", "")).strip():
                 raise ValueError("A picture is named in lower-case letters, digits and hyphens, and needs alt text that says what it shows")
@@ -163,6 +168,8 @@ def page(name, public=None):
             corner = re.search(r' *<div class="corner">.*?</div>\n', text, re.S)[0]
             text = text.replace(corner, MORE).replace("<main>", '<main class="with-work">')
             work += "\n" + corner.replace("\n    ", "\n  ")[2:].rstrip("\n").replace('">Server', '" data-pen>Server')
+        if 'class="screen"' in work:
+            text = text.replace("</head>", '<link rel="stylesheet" href="/sample.css">\n<script src="/sample.js" defer></script>\n</head>')
         text = text.replace("  " + MARK + "\n", "  " + work + "\n" if work else "")
         text = handwrite(text, json.loads((public / "hand.json").read_text(encoding="utf-8")))
     return text

@@ -58,7 +58,8 @@ main { --tall: max(100svh, 30rem); --high: max(var(--tall), 56.25vw); --wide: ca
 .pen > span { position: absolute; left: 0; top: 0; color: transparent; transform-origin: 0 0; }
 /* Selecting: the typed words stay unseen and tint the paint behind the handwriting. home.js fits them to its width. */
 main :is(.words, .work, .corner) ::selection { background: var(--color-wash); color: transparent; }
-.work .picture ::selection { background: transparent; }
+.work .picture > img::selection { background: transparent; }
+.work .live ::selection { background: var(--color-violet); color: var(--color-cream); }
 .stain { user-select: none; -webkit-user-select: none; }
 .pen svg { display: inline-block; overflow: visible; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; filter: url(#nib); pointer-events: none; }
 :is(.contact, .note p, small, .older, .corner) .pen svg { filter: url(#nib-small); }
@@ -101,21 +102,24 @@ h1 { font-size: var(--text-name); line-height: 1.15; }
 .work a, .with-work .corner a { scroll-margin-block: 16px; }
 .work ol { margin: 0; padding: 0; list-style: none; }
 .work :focus-visible, .with-work > .corner :focus-visible { outline-color: var(--color-ink); }
-.full li { display: grid; grid-template-columns: minmax(0, 1fr) var(--line); column-gap: 5vw; align-items: start; }
-.full li:nth-child(even) { grid-template-columns: var(--line) minmax(0, 1fr); }
-.full li + li { margin-top: clamp(72px, 14svh, 170px); }
+.full > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--line); column-gap: 5vw; align-items: start; }
+.full > li:nth-child(even) { grid-template-columns: var(--line) minmax(0, 1fr); }
+.full > li + li { margin-top: clamp(72px, 14svh, 170px); }
 .note { grid-area: 1 / 2; position: relative; min-width: 0; margin-top: clamp(20px, 5svh, 56px); word-spacing: 0.2em; mix-blend-mode: multiply; opacity: .94; transform: rotate(-1.2deg); transform-origin: 0 0; }
-.full li:nth-child(even) .note { grid-area: 1 / 1; transform: rotate(-.5deg); }
-.full li:nth-child(even) .picture { grid-area: 1 / 2; justify-self: start; --tilt: .7deg; }
+.full > li:nth-child(even) .note { grid-area: 1 / 1; transform: rotate(-.5deg); }
+.full > li:nth-child(even) .picture { grid-area: 1 / 2; justify-self: start; --tilt: .7deg; }
 .note h2 { font-size: calc(var(--text-lead) * 1.12); line-height: 1.2; }
 .note p { margin-top: 0.45em; font-size: var(--text-pen); line-height: 1.42; text-wrap: pretty; }
-.work small { display: block; margin-top: 0.7em; font-size: calc(var(--text-pen) * .88); color: var(--color-pencil); }
+.note small, .older small { display: block; margin-top: 0.7em; font-size: calc(var(--text-pen) * .88); color: var(--color-pencil); }
 .note .soak { mask: url(/linen-creep.avif) 0 0 / calc(var(--u) * 1200) luminance; }
 
 /* A print: white-bordered paper held at its top corners, so it lies flat there and its foot stands off the canvas a little.
    The light comes from the upper left, as in the painting. */
 .picture { --tilt: -.9deg; --rim: clamp(11px, 1.1vw, 24px); grid-area: 1 / 1; justify-self: end; position: relative; display: block; rotate: var(--tilt); transform-origin: 50% 0; }
-.picture img { position: relative; display: block; width: auto; height: auto; max-width: 100%; max-height: max(68svh, 24rem); padding: calc(var(--rim) * 1.45) var(--rim) var(--rim); background: var(--color-paper); box-shadow: 0 0 1px var(--color-cast-3), 1px 2px 3px var(--color-cast-2), 4px 7px 14px var(--color-cast); }
+.picture img { width: auto; height: auto; max-width: 100%; max-height: max(68svh, 24rem); }
+.picture > :is(img, .sheet) { position: relative; display: block; padding: calc(var(--rim) * 1.45) var(--rim) var(--rim); background: var(--color-paper); box-shadow: 0 0 1px var(--color-cast-3), 1px 2px 3px var(--color-cast-2), 4px 7px 14px var(--color-cast); }
+.live { width: min(100%, max(68svh, 24rem) * 1.2); }
+.sheet { container-type: inline-size; }
 .picture::before { content: ""; position: absolute; right: 1.2%; bottom: 14px; width: 60%; height: 30%; box-shadow: 9px 15px 15px var(--color-cast-3); transform: skew(-2deg, 1.6deg); transform-origin: 100% 100%; }
 a.picture { transition: rotate 350ms cubic-bezier(.16, 1, .3, 1); }
 a.picture:hover, li:has(h2 a:hover) a.picture { rotate: calc(var(--tilt) * .25); }
@@ -152,11 +156,11 @@ a.picture:hover, li:has(h2 a:hover) a.picture { rotate: calc(var(--tilt) * .25);
   .contact dl { gap: calc(var(--pen) * 0.4); }
   .work { padding-inline: calc((100vw - var(--line)) / 2); }
   .work::before { width: var(--wide); background-image: url(/foot-tall.avif); }
-  .full li:nth-child(n) { display: flex; flex-direction: column; align-items: stretch; gap: 26px; }
-  .full li:nth-child(n) .note { margin-top: 0; }
+  .full > li:nth-child(n) { display: flex; flex-direction: column; align-items: stretch; gap: 26px; }
+  .full > li:nth-child(n) .note { margin-top: 0; }
   .full .picture { order: -1; }
-  .full li:nth-child(n) .picture { justify-self: auto; }
-  .picture img { width: 100%; max-height: none; }
+  .full > li:nth-child(n) .picture { justify-self: auto; }
+  .picture img, .live { width: 100%; max-height: none; }
   .older li { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
   .older li > :first-child { grid-area: 1 / 1; }
   .older small { grid-area: 1 / 2; }

@@ -85,10 +85,24 @@ def test_a_link_of_any_length_is_underlined(site):
 
 
 @pytest.mark.parametrize("change", [{"url": "javascript:alert(1)"}, {"url": "//evil.test"}, {"title": " "}, {"note": "x"},
-                                    {"picture": "../secret", "alt": "x"}, {"picture": "river"}])
+                                    {"picture": "../secret", "alt": "x"}, {"picture": "river"}, {"live": "../secret", "alt": "x"},
+                                    {"live": "research-server"}, {"live": "research-server", "picture": "river", "alt": "x"}])
 def test_a_bad_project_stops_the_build(site, change):
     with pytest.raises(ValueError):
         site.selected_work([PROJECT | change])
+
+
+def test_the_sample_holds_together(site, tmp_path):
+    sample = (ROOT / "edge/work/research-server.html").read_text()
+    ids, controls = re.findall(r' id="([^"]+)"', sample), re.findall(r'aria-controls="([^"]+)"', sample)
+    assert len(ids) == len(set(ids)) and set(controls) <= set(ids) and len(controls) == 4 + 2 + 3
+    links = re.findall(r"<a ([^>]+)>", sample)
+    assert len(links) > 7 and set(links) == {'href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer"'}
+    assert "style=" not in sample and "<script" not in sample  # refused by the page's own security policy
+    project = {"title": "Sample", "summary": "One sentence.", "live": "research-server", "alt": "A sample"}
+    page = site.page("index.html", with_projects(tmp_path, [project]))
+    assert 'href="/sample.css"' in page and 'src="/sample.js"' in page and 'aria-label="A sample"' in page
+    assert "sample.css" not in site.page("index.html", with_projects(tmp_path, []))  # nobody else loads it
 
 
 def test_bundle_is_the_allowlist_and_stays_small(site):
