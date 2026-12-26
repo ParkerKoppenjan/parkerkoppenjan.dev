@@ -78,3 +78,23 @@ test('film: whole, partial, conditional and impossible ranges',async()=>{
   assert.equal((await get({'If-None-Match':etag})).status,304);
   r=await get({},'HEAD');assert.equal(r.headers.get('content-length'),String(all.length));assert.equal((await r.arrayBuffer()).byteLength,0);
 });
+
+test('visits: one private row per page view, and never at the cost of the page',async()=>{
+  const rows=[], VISITS={writeDataPoint:x=>rows.push(x)};
+  const get=(p,headers={},cf={},method='GET',binding=VISITS,host='public.test')=>{
+    const q=new Request('https://'+host+p,{method,headers});Object.defineProperty(q,'cf',{value:cf});
+    return serve(q,{...env,VISITS:binding},{},new Cache(),()=>{throw Error('no origin');});
+  };
+  const person={'User-Agent':'Mozilla/5.0 Firefox/140.0','CF-Connecting-IP':'203.0.113.9'};
+  const r=await get('/?r=Acme%1b[31m&secret=1',{...person,Referer:'https://news.test/private?q=1'},{country:'US',asOrganization:'Example University'});
+  assert.equal(r.status,200);
+  assert.deepEqual(rows,[{indexes:['/'],blobs:['/','acme[31m','news.test','US','Example University','']}]);
+  assert.doesNotMatch(JSON.stringify([...r.headers])+await r.text(),/Example University|VISITS|homepage_visits/);
+  await get('/status',{'User-Agent':'Googlebot/2.1',Referer:'https://public.test/'});
+  assert.deepEqual(rows[1].blobs,['/status','','','','','bot']);
+  await get('/home.css',person);await get('/nothing',person);await get('/',person,{},'HEAD');
+  await get('/',{...person,'Sec-Purpose':'prefetch'});await get('/',person,{},'GET',VISITS,'www.public.test');
+  assert.equal(rows.length,2);
+  assert.equal((await get('/',person,{},'GET',{writeDataPoint(){throw Error('full');}})).status,200);
+  assert.equal((await get('/',person,{},'GET',undefined)).status,200);
+});

@@ -45,6 +45,21 @@ function binary(request, [type, data, tag]) {
   }
   return reply(head ? null : data,200,type,{...extra,'Content-Length':String(size)});
 }
+const robots = /bot|crawl|spider|slurp|preview|monitor|scan|fetch|http|curl|wget|python|java\/|headless|lighthouse|facebookexternalhit|whatsapp/i;
+// One private row per page view. No IP address, cookie, user agent or full referring address is kept.
+export function record(request, env, url) {
+  try {
+    if (!env.VISITS || request.method !== 'GET' || /prefetch|prerender/i.test(request.headers.get('Sec-Purpose') || '')) return;
+    const clean = (x, n = 100) => String(x ?? '').replace(/[^\x20-\x7e\u00a0-\u024f]/g,'').trim().slice(0,n);
+    let from = '';
+    try { from = new URL(request.headers.get('Referer')).hostname; } catch {}
+    if (from === env.PUBLIC_HOST) from = '';
+    const q = url.searchParams, agent = request.headers.get('User-Agent') || '', cf = request.cf || {};
+    // The order of these is the table's schema: add at the end, never rearrange.
+    env.VISITS.writeDataPoint({indexes:[url.pathname], blobs:[url.pathname, clean(q.get('r') || q.get('ref') || q.get('utm_source'),64).toLowerCase(),
+      clean(from), clean(cf.country,2), clean(cf.asOrganization), !agent || robots.test(agent) ? 'bot' : '']});
+  } catch {} // counting must never cost a visitor the page
+}
 export async function serve(request, env, ctx, cache = caches.default, fetcher = fetch) {
   const url = new URL(request.url);
   if (![env.PUBLIC_HOST, 'www.'+env.PUBLIC_HOST].includes(url.hostname)) return reply('',404);
@@ -57,6 +72,7 @@ export async function serve(request, env, ctx, cache = caches.default, fetcher =
   if (url.search && !['/','/status'].includes(url.pathname)) return reply('',404);
   if (Object.hasOwn(files,url.pathname)) return binary(request,files[url.pathname]);
   const file = Object.hasOwn(assets,url.pathname) ? assets[url.pathname] : null;
+  if (file && ['/','/status'].includes(url.pathname)) record(request,env,url);
   if (file) return reply(request.method==='HEAD' ? null : file[1],200,file[0]);
   const match = /^\/data\/activity-(24h|7d|30d)\.json$/.exec(url.pathname);
   if (!match) return reply('',404);
