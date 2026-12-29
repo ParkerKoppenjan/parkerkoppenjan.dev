@@ -4,15 +4,15 @@
 
 [![The homepage](docs/homepage.jpg)](https://parkerkoppenjan.dev)
 
-The view is from the northwest on a winter evening, painted in about 52,000 simulated brush strokes. For the changing light, the same strokes are repainted at 48 stages of dusk and blended into a ten-second loop.
+The view is from the northwest on a winter evening, painted in about 52,000 simulated brush strokes. Over ten minutes, the warm light fades through dusk into cool moonlight. This preview shows the change in ten seconds.
 
-![The painting as the light changes](docs/light.webp)
+![Sunset fading to moonlight over the Three Sisters](docs/light.webp)
 
 My name and contact details are drawn as pen strokes, in roughly the order you'd write them. The ink spreads into the grooves of the paint. There's real text underneath, so you can still select and copy it.
 
-Scroll down and the painting runs out: the brush goes dry, and my projects are pinned to the bare canvas underneath.
+As you scroll down, the brush runs dry. My projects hang from the bare canvas on two steel nails. The light shifts across the glossy paper as you scroll.
 
-![Projects pinned to the canvas below the painting](docs/projects.jpg)
+![An interactive sample of Pixel Research Server pinned to the canvas below the painting](docs/projects.jpg)
 
 The rest is plain HTML, CSS and JavaScript on a Cloudflare Worker. The [status page](https://parkerkoppenjan.dev/status) charts my home server.
 
