@@ -1,6 +1,6 @@
 // Public shell survives a disconnected phone. Only numeric schema-checked metrics
 // can enter the cache or response; errors never include upstream text/headers.
-import { assets, files } from './assets.mjs';
+import { assets, files, versions } from './assets.mjs';
 const ranges = {'24h':[86400,300], '7d':[604800,1800], '30d':[2592000,7200]};
 const keys = ['schema','range','bucket_s','span_s','generated','latest','points'];
 const percent = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 100;
@@ -41,7 +41,8 @@ function binary(request, [type, data, tag]) {
     const start = range[1] ? Number(range[1]) : Math.max(0,size-Number(range[2]));
     const end = range[1] && range[2] ? Math.min(Number(range[2]),size-1) : size-1;
     if (start >= size || start > end) return reply(null,416,type,{...extra,'Content-Range':'bytes */'+size});
-    return reply(head ? null : data.slice(start,end+1),206,type,{...extra,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':String(end-start+1)});
+    // View the requested bytes without copying a potentially whole film first.
+    return reply(head ? null : new Uint8Array(data,start,end-start+1),206,type,{...extra,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':String(end-start+1)});
   }
   return reply(head ? null : data,200,type,{...extra,'Content-Length':String(size)});
 }
@@ -71,9 +72,21 @@ export async function serve(request, env, ctx, cache = caches.default, fetcher =
   // Shared links arrive with tracking parameters; the two pages ignore them, everything else still refuses.
   if (url.search && !['/','/status'].includes(url.pathname)) return reply('',404);
   if (Object.hasOwn(files,url.pathname)) return binary(request,files[url.pathname]);
-  const file = Object.hasOwn(assets,url.pathname) ? assets[url.pathname] : null;
-  if (file && ['/','/status'].includes(url.pathname)) record(request,env,url);
-  if (file) return reply(request.method==='HEAD' ? null : file[1],200,file[0]);
+  const versioned = Object.hasOwn(versions,url.pathname);
+  const path = versioned ? versions[url.pathname] : url.pathname;
+  if (Object.hasOwn(assets,path)) {
+    const [type,body,tag] = assets[path];
+    const page = path==='/' || path==='/status';
+    if (page) record(request,env,url);
+    // Keep shared-link parameters out of caches. A plain page always checks
+    // back with this Worker, including for visit counting and new releases.
+    if (url.search) return reply(request.method==='HEAD' ? null : body,200,type);
+    const etag = 'W/"'+tag+'"';
+    const headers = {'ETag':etag, 'Cache-Control':versioned ? 'public, max-age=31536000, immutable' :
+      page ? 'private, no-cache' : 'public, no-cache'};
+    if (request.headers.get('If-None-Match')===etag) return reply(null,304,type,headers);
+    return reply(request.method==='HEAD' ? null : body,200,type,headers);
+  }
   const match = /^\/data\/activity-(24h|7d|30d)\.json$/.exec(url.pathname);
   if (!match) return reply('',404);
   const range = match[1], now = Math.floor(Date.now()/1000);

@@ -110,26 +110,42 @@ document.addEventListener('DOMContentLoaded', function () {
   if (!canvas || !window.matchMedia) { return; }
   var still = matchMedia('(prefers-reduced-motion: reduce)'), upright = matchMedia('(max-aspect-ratio: 1/1)');
   var saving = navigator.connection && navigator.connection.saveData, video = null;
+  var loaded = document.readyState === 'complete', nearby = true;
 
   function remove() {
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); video = null; }
   }
-  function start() {
-    if (still.matches || saving || video) { return; }
-    var img = canvas.querySelector('img'), v = video = document.createElement('video');
-    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
-    v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
-    v.poster = img.currentSrc || img.src;
-    v.addEventListener('playing', function () { v.classList.add('is-ready'); }, { once: true });
-    v.addEventListener('error', function () { if (v === video) { remove(); } }, { once: true });
-    v.src = canvas.getAttribute(upright.matches ? 'data-loop-tall' : 'data-loop');
-    canvas.appendChild(v);
-    v.play().catch(function () { /* a browser that will not start it keeps the still */ });
+  function playback() {
+    if (still.matches || saving || !loaded) { return; }
+    if (!nearby || document.hidden) {
+      if (video && !video.paused) { video.pause(); }
+      return;
+    }
+    if (!video) {
+      var img = canvas.querySelector('img'), v = video = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+      v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+      v.poster = img.currentSrc || img.src;
+      v.addEventListener('playing', function () { v.classList.add('is-ready'); }, { once: true });
+      v.addEventListener('error', function () { if (v === video) { remove(); } }, { once: true });
+      v.src = canvas.getAttribute(upright.matches ? 'data-loop-tall' : 'data-loop');
+      canvas.appendChild(v);
+    }
+    // Resume without seeking. These seamless loops have only one keyframe.
+    if (video.paused) { video.play().catch(function () { /* the still remains */ }); }
   }
-  still.addEventListener('change', function () { if (still.matches) { remove(); } else { start(); } });
-  upright.addEventListener('change', function () { remove(); if (document.readyState === 'complete') { start(); } });
-  // The still and the text come first; the film waits for them.
-  if (document.readyState === 'complete') { start(); } else { window.addEventListener('load', start, { once: true }); }
+  // Start decoding just before the canvas comes back into view.
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (entries) {
+      nearby = entries[entries.length - 1].isIntersecting;
+      playback();
+    }, { rootMargin: '48px 0px' }).observe(canvas);
+  }
+  document.addEventListener('visibilitychange', playback);
+  still.addEventListener('change', function () { if (still.matches) { remove(); } else { playback(); } });
+  upright.addEventListener('change', function () { remove(); playback(); });
+  if (loaded) { playback(); }
+  else { window.addEventListener('load', function () { loaded = true; playback(); }, { once: true }); }
 });
 
 // The cue that there is more below: it comes up after a moment, and only for someone who has not scrolled yet on this visit.
@@ -159,14 +175,13 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('DOMContentLoaded', function () {
   var work = document.querySelector('.work'), still = matchMedia('(prefers-reduced-motion: reduce)');
   if (!work || still.matches || !window.IntersectionObserver) { return; }
-  var LINE = 0.88, PACE = 4200, parts = [], hands = [], read = 0;      // LINE: how far down the window things wake
+  var LINE = 0.88, PACE = 4200, parts = new Set(), hands = new Set(), read = 0;      // LINE: how far down the window things wake
   try { read = +sessionStorage.getItem('noted') || 0; } catch (e) { /* storage refused: write them again */ }
 
   function show(e, wait) {
     var img = e.querySelector('img');
     eye.unobserve(e);
-    if (e.waiting) { return; }
-    e.waiting = true;
+    if (!parts.delete(e)) { return; }
     if (e.classList.contains('unwritten')) { setTimeout(function () { note(e); }, wait + 250); return; }
     if (img && !img.complete) { img.addEventListener('load', function () { e.classList.add('is-here'); }, { once: true }); return; }
     setTimeout(function () { e.classList.add('is-here'); }, wait);
@@ -174,10 +189,11 @@ document.addEventListener('DOMContentLoaded', function () {
   function note(e) {
     if (!e.classList.contains('unwritten')) { return; }
     var hand = scribe(e.lastElementChild, e.querySelector('.stain'), PACE, function () {
+      hands.delete(hand);
       e.classList.remove('unwritten');
       try { sessionStorage.setItem('noted', Math.max(+sessionStorage.getItem('noted') || 0, e.number)); } catch (x) { /* nothing to remember it with */ }
     });
-    hand.note = e; hands.push(hand);
+    hand.note = e; hands.add(hand);
   }
   var eye = new IntersectionObserver(function (seen) {
     seen.filter(function (s) { return s.isIntersecting || s.boundingClientRect.top < 0; }).forEach(function (s, i) { show(s.target, i * 90); });
@@ -186,16 +202,18 @@ document.addEventListener('DOMContentLoaded', function () {
   [].forEach.call(work.querySelectorAll('.note'), function (e, i) { e.number = i + 1; });
   [].forEach.call(work.querySelectorAll('.picture, .note, .older li'), function (e) {
     if (e.getBoundingClientRect().top < innerHeight || e.number <= read) { return; }       // in sight on a page reloaded part-way down, or read before
-    e.classList.add(e.number ? 'unwritten' : 'arrives'); parts.push(e); eye.observe(e);
+    e.classList.add(e.number ? 'unwritten' : 'arrives'); parts.add(e); eye.observe(e);
   });
   addEventListener('scroll', function () {
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { parts.forEach(function (e) { show(e, 0); }); }   // nothing can come any nearer
+    if (parts.size && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { parts.forEach(function (e) { show(e, 0); }); }   // nothing can come any nearer
     hands.forEach(function (h) { if (h.note.getBoundingClientRect().top < innerHeight * 0.06) { h.hurry(); } });
   }, { passive: true });
   ['pointerdown', 'keydown'].forEach(function (k) { addEventListener(k, function () { hands.forEach(function (h) { h.hurry(); }); }, { passive: true }); });
   function finish() {
     hands.forEach(function (h) { h.finish(); });
-    parts.forEach(function (e) { eye.unobserve(e); e.classList.remove('arrives', 'unwritten'); }); parts = [];
+    eye.disconnect();
+    work.querySelectorAll('.arrives, .unwritten').forEach(function (e) { e.classList.remove('arrives', 'unwritten'); });
+    parts.clear();
   }
   addEventListener('beforeprint', finish);
   still.addEventListener('change', function () { if (still.matches) { finish(); } });

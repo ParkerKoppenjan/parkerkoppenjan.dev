@@ -115,3 +115,21 @@ def test_a_project_without_a_public_address_is_not_a_link(site, tmp_path):
     (tmp_path / "river.avif").write_bytes(avif(10, 10))
     text = site.selected_work([{"title": "Private", "summary": "One sentence.", "picture": "river", "alt": "Levels"}] * 7, tmp_path)
     assert "<a" not in text and "href" not in text and text.count('<h2><span data-pen="title">Private</span></h2>') == 6 and text.count('<span class="picture"><img ') == 6
+
+
+def test_text_fingerprints_follow_rendered_dependencies(site, tmp_path, monkeypatch):
+    # Changing cursor bytes must invalidate its stylesheet and the homepage,
+    # but leave the unrelated status page and scripts cached.
+    import shutil
+    public = tmp_path / site.PUBLIC
+    public.mkdir(parents=True)
+    for name in site.TEXT.keys() | {"index.html", "status.html", "projects.json", "hand.json"}:
+        shutil.copyfile(ROOT / site.PUBLIC / name, public / name)
+    monkeypatch.setattr(site, "PUBLIC", public)
+    monkeypatch.setattr(site, "BINARY", {})  # isolate the text dependency graph
+    before, old_urls = site.text_assets()
+    with (public / "arrow.svg").open("a") as cursor:
+        cursor.write("\n")
+    after, new_urls = site.text_assets()
+    assert {url for url in before if before[url] != after[url]} == {"/arrow.svg", "/home.css", "/"}
+    assert {new_urls[url] for url in new_urls.keys() - old_urls.keys()} == {"/arrow.svg", "/home.css"}

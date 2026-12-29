@@ -98,3 +98,38 @@ test('visits: one private row per page view, and never at the cost of the page',
   assert.equal((await get('/',person,{},'GET',{writeDataPoint(){throw Error('full');}})).status,200);
   assert.equal((await get('/',person,{},'GET',undefined)).status,200);
 });
+
+test('versioned assets are immutable, plain URLs revalidate and shared links stay private',async()=>{
+  const rows=[], binding={...env,VISITS:{writeDataPoint:r=>rows.push(r)}};
+  const get=(path,headers={},method='GET')=>serve(new Request('https://public.test'+path,{headers,method}),binding,{},new Cache(),null);
+  for (const url of ['/','/status']) {
+    const page=await get(url), etag=page.headers.get('etag'), html=await page.text();
+    assert.equal(page.headers.get('cache-control'),'private, no-cache');
+    assert.ok(etag);
+    const match={'If-None-Match':etag};
+    const cached=await get(url,match);
+    assert.equal(cached.status,304);
+    assert.equal(await cached.text(),'');
+    assert.equal(cached.headers.get('etag'),etag);
+    assert.equal((await get(url,{'If-None-Match':'W/"old"'})).status,200);
+    assert.equal((await get(url+'?r=shared',match)).headers.get('cache-control'),'no-store');
+    assert.equal(rows.filter(r=>r.indexes[0]===url).length,4);
+    const refs=[...html.matchAll(/(?:href|src)="(\/[^"]+\.(?:css|js|svg))"/g)].map(m=>m[1]);
+    assert.ok(refs.length>=5);
+    for (const ref of refs) {
+      assert.match(ref,/-[0-9a-f]{16}\./);
+      const plain=ref.replace(/-[0-9a-f]{16}\./,'.');
+      const full=await get(ref), alias=await get(plain);
+      assert.equal(full.status,200);
+      assert.equal(full.headers.get('cache-control'),'public, max-age=31536000, immutable');
+      assert.equal(alias.headers.get('cache-control'),'public, no-cache');
+      assert.equal(await full.text(),await alias.text());
+      const head=await get(ref,{},'HEAD');
+      assert.equal(head.headers.get('etag'),full.headers.get('etag'));
+      assert.equal(await head.text(),'');
+      assert.equal((await get(ref+'?v=1')).status,404);
+    }
+  }
+  assert.equal((await get('/home-deadbeefdeadbeef.js')).status,404);
+  assert.match(await (await get('/home.css')).text(),/url\(\/arrow-[0-9a-f]{16}\.svg\)/);
+});

@@ -327,17 +327,21 @@
         var pk = q[2] != null ? q[2] : q[1]; if (pk != null && (o.pk == null || pk > o.pk)) { o.pk = pk; }
         if (q[3] != null) { o.m += q[3]; o.mn++; }
       });
-      var paths = ['', '', '', ''], out = [];
-      function dot(k, r, cls) {
-        var cx = g.ml + (k + 0.5) * cw, cy = g.Y((r + 0.5) * step);
-        paths[cls] += 'M' + (cx - rad).toFixed(1) + ' ' + cy.toFixed(1) + 'a' + rad.toFixed(2) + ' ' + rad.toFixed(2) + ' 0 1 0 ' + (2 * rad).toFixed(2) + ' 0a' + rad.toFixed(2) + ' ' + rad.toFixed(2) + ' 0 1 0 -' + (2 * rad).toFixed(2) + ' 0';
-      }
+      // Each column shares an x coordinate and each row a y coordinate.
+      // Format the two identical arcs once instead of once per dot.
+      var paths = ['', '', '', ''], out = [], rows = [];
+      var radius = rad.toFixed(2), diameter = (2 * rad).toFixed(2);
+      var arc = 'a' + radius + ' ' + radius + ' 0 1 0 ';
+      var circle = arc + diameter + ' 0' + arc + '-' + diameter + ' 0';
+      for (i = 0; i < R; i++) { rows.push(g.Y((i + 0.5) * step).toFixed(1) + circle); }
       cols.forEach(function (o, k) {
+        var x = 'M' + (g.ml + (k + 0.5) * cw - rad).toFixed(1) + ' ';
         var cpu = o.cn ? o.c / o.cn : null, mem = o.mn ? o.m / o.mn : null;
         var nc = cpu == null ? 0 : Math.min(R, Math.max(cpu > 0 ? 1 : 0, Math.round(cpu / step)));
         var mr = mem == null ? -1 : Math.min(R - 1, Math.max(0, Math.round(mem / step) - 1));
         for (var r = 0; r < R; r++) {
-          if (r === mr) { dot(k, r, 3); } else if (r === nc - 1) { dot(k, r, 1); } else if (r < nc) { dot(k, r, 2); } else { dot(k, r, 0); }
+          var layer = r === mr ? 3 : r === nc - 1 ? 1 : r < nc ? 2 : 0;
+          paths[layer] += x + rows[r];
         }
         if (o.n) { out.push([g.x0 + k * span, cpu, o.pk, mem]); }
       });
@@ -391,8 +395,13 @@
       if (ev.key === 'ArrowLeft') { showAt(i - 1); ev.preventDefault(); } else if (ev.key === 'ArrowRight') { showAt(i + 1); ev.preventDefault(); } else if (ev.key === 'Home') { showAt(0); ev.preventDefault(); } else if (ev.key === 'End') { showAt(geom.pts.length - 1); ev.preventDefault(); } else if (ev.key === 'Escape') { hide(); }
     });
 
+    // A successful fetch replaces the payload. Clock ticks and resizes only
+    // change the chart and freshness label, not the table's hundreds of rows.
+    var tableData = null;
     function renderTable() {
       var p = st.data[st.range];
+      if (p === tableData && scroll.firstChild) { return; }
+      tableData = p;
       scroll.textContent = '';
       if (!p || !p.points.length) { scroll.appendChild(h('p', { 'class': 'pxa-note pxa-pad' }, 'No samples in this range yet.')); return; }
       var t = h('table'), th = h('thead'), trh = h('tr');

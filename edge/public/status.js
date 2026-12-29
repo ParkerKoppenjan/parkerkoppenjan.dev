@@ -161,6 +161,7 @@ PixelActivity.mount(document.getElementById('activity'), { feed: function (range
       for (var i = 0; i < n; i++) { out.push({ to: t.charAt(i), from: shown[r].charAt(i), start: r * 140 + i * 55, end: r * 140 + i * 55 + 260 + Math.random() * 260, ch: '' }); }
       return out;
     });
+    var previous = [];
     function frame(now) {
       if (id !== run) { return; }
       var t = now - t0, busy = false;
@@ -171,7 +172,7 @@ PixelActivity.mount(document.getElementById('activity'), { feed: function (range
           else if (t < c.end) { if (!c.ch || Math.random() < 0.5) { c.ch = POOL.charAt((Math.random() * POOL.length) | 0); } html += '<i>' + esc(c.ch) + '</i>'; busy = true; }
           else { html += esc(c.to); }
         });
-        lines[r].innerHTML = html;
+        if (previous[r] !== html) { lines[r].innerHTML = html; previous[r] = html; }
       });
       if (busy) { requestAnimationFrame(frame); } else { shown = target.slice(); }
     }
