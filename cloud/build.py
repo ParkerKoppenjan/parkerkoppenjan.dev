@@ -18,6 +18,7 @@ PAGES = {
     "/status": ("status.html", "text/html; charset=utf-8"),
 }
 TEXT = {
+    "arrow.svg": "image/svg+xml", "hand.svg": "image/svg+xml",
     "home.css": "text/css", "home.js": "text/javascript", "sample.css": "text/css", "sample.js": "text/javascript", "favicon.svg": "image/svg+xml",
     # The status page keeps its own copies: the console's activity.js and activity.css are an older variant.
     "tokens.css": "text/css", "status.css": "text/css", "activity.css": "text/css",
@@ -30,7 +31,7 @@ BINARY = {
     "three-sisters.avif": "image/avif", "three-sisters-1600.avif": "image/avif", "three-sisters.jpg": "image/jpeg",
     "three-sisters-tall.avif": "image/avif", "three-sisters-tall.jpg": "image/jpeg", "three-sisters-tall.mp4": "video/mp4",
     "three-sisters.mp4": "video/mp4", "creep.avif": "image/avif", "creep-tall.avif": "image/avif",
-    "foot.avif": "image/avif", "foot-tall.avif": "image/avif", "linen.avif": "image/avif", "linen-creep.avif": "image/avif", "tack.webp": "image/webp",
+    "foot.avif": "image/avif", "foot-tall.avif": "image/avif", "linen.avif": "image/avif", "linen-creep.avif": "image/avif", "nails.webp": "image/webp", "coating.webp": "image/webp", "grain.webp": "image/webp", "bow.webp": "image/webp",
 }
 STAMPED = {"image/avif", "image/webp", "video/mp4"}  # the JPEGs and fonts keep plain names: link previews and preloads point at them
 MARK = "<!-- selected-work -->"
@@ -84,7 +85,7 @@ def selected_work(projects, pictures=None):
             if not re.fullmatch(r"[a-z0-9-]+", str(p["live"])) or not str(p.get("alt", "")).strip() or "picture" in p:
                 raise ValueError("A live sample is named in lower-case letters, digits and hyphens, needs alt text, and takes the place of a picture")
             sample = (pictures / f'{p["live"]}.html').read_text(encoding="utf-8")
-            picture = f'        <div class="picture live" role="group" aria-label="{e["alt"]}"><div class="sheet">{sample}</div><i class="tack"></i><i class="tack"></i></div>\n'
+            picture = f'        <div class="picture live" role="group" aria-label="{e["alt"]}"><div class="sheet">{sample}</div><i class="nail"></i><i class="nail"></i></div>\n'
         if "picture" in p:
             if not re.fullmatch(r"[a-z0-9-]+", str(p["picture"])) or not str(p.get("alt", "")).strip():
                 raise ValueError("A picture is named in lower-case letters, digits and hyphens, and needs alt text that says what it shows")
@@ -92,7 +93,7 @@ def selected_work(projects, pictures=None):
             w, h = frame(data)
             tag, link = ("a", f' href="{e["url"]}" tabindex="-1"') if "url" in p else ("span", "")
             picture = (f'        <{tag} class="picture"{link}><img src="{address(f'work/{p["picture"]}.avif', data)}" width="{w}" height="{h}" '
-                       f'loading="lazy" decoding="async" alt="{e["alt"]}"><i class="tack"></i><i class="tack"></i></{tag}>\n')
+                       f'loading="lazy" decoding="async" alt="{e["alt"]}"><i class="nail"></i><i class="nail"></i></{tag}>\n')
         note = ", ".join(e[k] for k in ("kind", "year") if e.get(k))
         note = f'<small data-pen="note">{note}</small>' if note else ""
         if len(full) < FULL:

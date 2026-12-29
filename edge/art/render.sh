@@ -19,7 +19,8 @@ python "$ART/film.py" 48 "${JOBS:-5}" wide
 python "$ART/film.py" 48 "${JOBS:-5}" tall
 python "$ART/soak.py" relief.npz "$PUBLIC/creep.avif" wide
 python "$ART/soak.py" relief-tall.npz "$PUBLIC/creep-tall.avif" tall
-python "$ART/foot.py" "$PUBLIC"      # the unfinished edge, the bare canvas and the tacks; needs none of the above
+python "$ART/foot.py" "$PUBLIC"      # the unfinished edge, and the bare canvas; needs none of the above
+python "$ART/print.py" "$PUBLIC"     # the print finish, bend and steel nails
 python - "$PUBLIC" <<'PY'
 import sys
 from PIL import Image

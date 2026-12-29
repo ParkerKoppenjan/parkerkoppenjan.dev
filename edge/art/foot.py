@@ -3,8 +3,7 @@
     foot.py <public folder>
 
 writes foot.avif (2400 wide, for under the picture) and foot-tall.avif (its left end, for the tall one), linen.avif (a tile
-of the bare canvas), linen-creep.avif (how far ink runs at each point of that tile, as soak.py does for the paint) and
-tack.webp (a steel drawing pin with its shadow, which holds the projects' pictures).
+of the bare canvas) and linen-creep.avif (how far ink runs at each point of that tile, as soak.py does for the paint).
 
 Same simulator, brushes, weave and light as sisters.py, at the same scale, so one canvas runs through both. The page keeps
 the painting above whole: only the tips of these firs stand over its lower edge.
@@ -72,22 +71,6 @@ def shown(ground):
     """The strip on one ground. Two grounds tell paint from canvas."""
     p = canvas(ground); _, y = paint(p); return p.render(gloss=GLOSS, light=LIGHT), y
 
-def tack(px=132, R=.62):
-    """A flat steel drawing pin seen from straight above, under the painting's light: a turned face and a short rounded shoulder."""
-    s = 4; n = px * s; y, x = (np.mgrid[0:n, 0:n] + .5) / n * 2 - 1; x, y = x + .12, y + .12
-    d = np.hypot(x, y) / R; slope = (.16 * d + 2.6 * smoothstep(.80, 1.0, d) ** 1.5) / np.maximum(d, 1e-3) / R
-    N = np.dstack([x * slope, y * slope, np.ones_like(x)]); N /= np.linalg.norm(N, axis=2, keepdims=True)
-    L = np.array([*LIGHT, .62]); L = L / np.linalg.norm(L); ref = 2 * N[..., 2:] * N - np.array([0, 0, 1.])
-    rng = np.random.default_rng(3); rings = ndi.gaussian_filter1d(rng.standard_normal(400), 1.2)      # left by the lathe
-    t = (.37 + .45 * smoothstep(.45, 1.0, np.clip(ref @ L, 0, 1)) + .12 * np.clip(N @ L, 0, 1) - .20 * smoothstep(.05, .8, ref[..., 0] * .6 + ref[..., 1] * .75)
-         + .03 * np.interp(d * 300, np.arange(400), rings) * (.4 + .6 * np.abs(np.cos(np.arctan2(y, x) + .85))))
-    ramp = np.array([rgb(c) for c in ('#2b2d36', '#666a76', '#9c9fa9', '#c9cbd0', '#f5f4f2')])
-    col = np.dstack([np.interp(t, np.linspace(0, 1, 5), ramp[:, c]) for c in range(3)]); head = smoothstep(1.0, .97, d)
-    g = lambda o, b: ndi.gaussian_filter((np.hypot(x - o, y - o * 1.1) < R * .98).astype('f4'), b * n)
-    dark = np.clip(.50 * g(.03, .010) + .30 * g(.09, .035), 0, .72); a = head + dark * (1 - head)
-    col = (col * head[..., None] + np.array([.14, .12, .20]) * (dark * (1 - head))[..., None]) / np.maximum(a, 1e-4)[..., None]
-    return Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255 + .5).astype('u1')).resize((px, px), Image.LANCZOS)
-
 if __name__ == '__main__':
     out = sys.argv[1]
     with Pool(2) as pool:
@@ -110,5 +93,4 @@ if __name__ == '__main__':
     print('canvas under the paint', (aim * 255).round(1), 'and the tile', (bare('/linen.avif', slice(None)) * 255).round(1))
     creep = np.roll(.12 + .88 * smoothstep(.95, .35, tooth), (-(n // 2), -(n // 2)), (0, 1))
     Image.fromarray((creep * 255).astype('u1')).save(out + '/linen-creep.avif', quality=30, speed=4)
-    tack().save(out + '/tack.webp', quality=90, method=6)
-    print(*(f'{f} {os.path.getsize(out + "/" + f) // 1024} KB' for f in ('foot.avif', 'foot-tall.avif', 'linen.avif', 'linen-creep.avif', 'tack.webp')), sep=', ')
+    print(*(f'{f} {os.path.getsize(out + "/" + f) // 1024} KB' for f in ('foot.avif', 'foot-tall.avif', 'linen.avif', 'linen-creep.avif')), sep=', ')

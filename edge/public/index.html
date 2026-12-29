@@ -33,6 +33,36 @@
       </div>
     </div>
     <svg class="wick" aria-hidden="true">
+      <!-- Average four subpixel phases of the bend. A single displacement rounds
+           to whole device pixels and leaves steps in the live sample's hairlines. -->
+      <filter id="bow" x="-3%" y="-5%" width="106%" height="110%" color-interpolation-filters="sRGB">
+        <feImage href="/bow.webp" x="-3%" y="-5%" width="106%" height="110%" preserveAspectRatio="none" result="bend"/>
+        <feComponentTransfer in="bend" result="phase0"><feFuncG type="linear" intercept="-0.052083"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase0" scale="6" xChannelSelector="R" yChannelSelector="G" result="tap0"/>
+        <feComponentTransfer in="bend" result="phase1"><feFuncG type="linear" intercept="-0.010417"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase1" scale="6" xChannelSelector="R" yChannelSelector="G" result="tap1"/>
+        <feComponentTransfer in="bend" result="phase2"><feFuncG type="linear" intercept="0.010417"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase2" scale="6" xChannelSelector="R" yChannelSelector="G" result="tap2"/>
+        <feComponentTransfer in="bend" result="phase3"><feFuncG type="linear" intercept="0.052083"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase3" scale="6" xChannelSelector="R" yChannelSelector="G" result="tap3"/>
+        <feComposite in="tap0" in2="tap1" operator="arithmetic" k2=".5" k3=".5" result="lo"/>
+        <feComposite in="tap2" in2="tap3" operator="arithmetic" k2=".5" k3=".5" result="hi"/>
+        <feComposite in="lo" in2="hi" operator="arithmetic" k2=".5" k3=".5"/>
+      </filter>
+      <filter id="bow-small" x="-3%" y="-5%" width="106%" height="110%" color-interpolation-filters="sRGB">
+        <feImage href="/bow.webp" x="-3%" y="-5%" width="106%" height="110%" preserveAspectRatio="none" result="bend"/>
+        <feComponentTransfer in="bend" result="phase0"><feFuncG type="linear" intercept="-0.104167"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase0" scale="3" xChannelSelector="R" yChannelSelector="G" result="tap0"/>
+        <feComponentTransfer in="bend" result="phase1"><feFuncG type="linear" intercept="-0.020833"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase1" scale="3" xChannelSelector="R" yChannelSelector="G" result="tap1"/>
+        <feComponentTransfer in="bend" result="phase2"><feFuncG type="linear" intercept="0.020833"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase2" scale="3" xChannelSelector="R" yChannelSelector="G" result="tap2"/>
+        <feComponentTransfer in="bend" result="phase3"><feFuncG type="linear" intercept="0.104167"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="phase3" scale="3" xChannelSelector="R" yChannelSelector="G" result="tap3"/>
+        <feComposite in="tap0" in2="tap1" operator="arithmetic" k2=".5" k3=".5" result="lo"/>
+        <feComposite in="tap2" in2="tap3" operator="arithmetic" k2=".5" k3=".5" result="hi"/>
+        <feComposite in="lo" in2="hi" operator="arithmetic" k2=".5" k3=".5"/>
+      </filter>
       <filter id="nib" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation=".38"/></filter>
       <filter id="nib-small" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation=".25"/></filter>
       <filter id="wick" x="-15%" y="-40%" width="130%" height="180%"><feGaussianBlur stdDeviation="2.4 .5"/></filter>

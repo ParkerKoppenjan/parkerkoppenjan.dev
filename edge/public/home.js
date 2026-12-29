@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 })();
 
-// Projects: as you scroll to them a print comes up and is tacked to the canvas, and the pen writes the note beside it, once
+// Projects: as you scroll to them a print comes up and is nailed to the canvas, and the pen writes the note beside it, once
 // per visit. It hurries on any click or key, or when its note is about to leave. Without this script it is all simply there.
 document.addEventListener('DOMContentLoaded', function () {
   var work = document.querySelector('.work'), still = matchMedia('(prefers-reduced-motion: reduce)');
