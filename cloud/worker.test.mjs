@@ -88,10 +88,10 @@ test('visits: one private row per page view, and never at the cost of the page',
   const person={'User-Agent':'Mozilla/5.0 Firefox/140.0','CF-Connecting-IP':'203.0.113.9'};
   const r=await get('/?r=Acme%1b[31m&secret=1',{...person,Referer:'https://news.test/private?q=1'},{country:'US',asOrganization:'Example University'});
   assert.equal(r.status,200);
-  assert.deepEqual(rows,[{indexes:['/'],blobs:['/','acme[31m','news.test','US','Example University','']}]);
+  assert.deepEqual(rows,[{indexes:['/'],blobs:['/','acme[31m','news.test','US','Example University','','']}]);
   assert.doesNotMatch(JSON.stringify([...r.headers])+await r.text(),/Example University|VISITS|homepage_visits/);
   await get('/status',{'User-Agent':'Googlebot/2.1',Referer:'https://public.test/'});
-  assert.deepEqual(rows[1].blobs,['/status','','','','','bot']);
+  assert.deepEqual(rows[1].blobs,['/status','','','','','bot','']);
   await get('/home.css',person);await get('/nothing',person);await get('/',person,{},'HEAD');
   await get('/',{...person,'Sec-Purpose':'prefetch'});await get('/',person,{},'GET',VISITS,'www.public.test');
   assert.equal(rows.length,2);
@@ -132,4 +132,34 @@ test('versioned assets are immutable, plain URLs revalidate and shared links sta
   }
   assert.equal((await get('/home-deadbeefdeadbeef.js')).status,404);
   assert.match(await (await get('/home.css')).text(),/url\(\/arrow-[0-9a-f]{16}\.svg\)/);
+});
+
+test('reads: only honest reports from this site are kept, and only the owner is ever given a cookie',async()=>{
+  const rows=[], binding={...env,READS:{writeDataPoint:x=>rows.push(x)},VISITS:{writeDataPoint:x=>rows.push(x)}};
+  const good={load:'0123456789abcdef',page:'/',link:'Acme',from:'news.test',seconds:42,depth:80,acted:1,used:'sample press email projects',device:'phone',driven:0};
+  const post=async(body,headers={},path='/seen',bind=binding,host='public.test')=>{
+    const text=typeof body==='string'?body:JSON.stringify(body);
+    const q=new Request('https://'+host+path,{method:'POST',body:text,
+      headers:{'Content-Length':String(text.length),Origin:'https://public.test','User-Agent':'Mozilla/5.0 Firefox/140.0','CF-Connecting-IP':'203.0.113.9',...headers}});
+    Object.defineProperty(q,'cf',{value:{country:'US',asOrganization:'Example University',city:'Smalltown'}});
+    return serve(q,bind,{},new Cache(),()=>{throw Error('no origin');});
+  };
+  const r=await post(good);
+  assert.equal(r.status,204);assert.equal(r.headers.get('set-cookie'),null);
+  assert.deepEqual(rows.pop(),{indexes:[good.load],blobs:[good.load,'/','acme','news.test','US','Example University','','','phone','sample projects'],doubles:[42,80,1]});
+  await post({...good,driven:1,seconds:1e9,depth:-4,acted:'yes',device:'<b>',from:'public.test'},{Cookie:'a=b; mine=1'});
+  assert.deepEqual(rows.pop(),{indexes:[good.load],blobs:[good.load,'/','acme','','US','Example University','bot','mine','','sample projects'],doubles:[3600,0,0]});
+  for (const [b,h] of [[good,{Origin:'https://evil.test'}],['{',{}],['null',{}],[{...good,load:'x'},{}],[{...good,page:'/secret'},{}],[{...good,link:'x'.repeat(2000)},{}]])
+    assert.equal((await post(b,h)).status,204);
+  assert.equal(rows.length,0);
+  for (const [path,host] of [['/'],['/seen?x=1'],['/home.js'],['/seen','www.public.test']]) assert.equal((await post(good,{},path,binding,host)).status,405);
+  assert.equal((await post(good,{},'/seen',env)).status,204);
+  assert.equal((await post(good,{},'/seen',{...env,READS:{writeDataPoint(){throw Error('full');}}})).status,204);
+  const get=(p,headers={})=>serve(new Request('https://public.test'+p,{headers}),binding,{},new Cache(),null);
+  assert.equal((await get('/seen')).status,404);
+  for (const p of ['/','/status','/?r=acme','/?mine=1','/?mine=constructor']) assert.equal((await get(p)).headers.get('set-cookie'),null,p);
+  assert.match((await get('/?mine=on')).headers.get('set-cookie'),/^mine=1; .*Secure; HttpOnly; SameSite=Lax$/);
+  assert.match((await get('/?mine=off')).headers.get('set-cookie'),/^mine=; Max-Age=0;/);
+  await get('/',{Cookie:'mine=1'});assert.equal(rows.at(-1).blobs[6],'mine');
+  await get('/',{Cookie:'determine=1'});assert.equal(rows.at(-1).blobs[6],'');
 });

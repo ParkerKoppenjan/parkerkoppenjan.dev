@@ -47,23 +47,48 @@ function binary(request, [type, data, tag]) {
   return reply(head ? null : data,200,type,{...extra,'Content-Length':String(size)});
 }
 const robots = /bot|crawl|spider|slurp|preview|monitor|scan|fetch|http|curl|wget|python|java\/|headless|lighthouse|facebookexternalhit|whatsapp/i;
+const clean = (x, n = 100) => String(x ?? '').replace(/[^\x20-\x7e\u00a0-\u024f]/g,'').trim().slice(0,n);
+const robot = agent => !agent || robots.test(agent) ? 'bot' : '';
+// The owner's own browsers carry this cookie, set by opening /?mine=on in each. No other visitor is ever given one.
+const mine = request => /(?:^|;\s*)mine=1(?:;|$)/.test(request.headers.get('Cookie') || '') ? 'mine' : '';
+const marking = {on:'mine=1; Max-Age=34560000; Path=/; Secure; HttpOnly; SameSite=Lax', off:'mine=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'};
 // One private row per page view. No IP address, cookie, user agent or full referring address is kept.
 export function record(request, env, url) {
   try {
     if (!env.VISITS || request.method !== 'GET' || /prefetch|prerender/i.test(request.headers.get('Sec-Purpose') || '')) return;
-    const clean = (x, n = 100) => String(x ?? '').replace(/[^\x20-\x7e\u00a0-\u024f]/g,'').trim().slice(0,n);
     let from = '';
     try { from = new URL(request.headers.get('Referer')).hostname; } catch {}
     if (from === env.PUBLIC_HOST) from = '';
-    const q = url.searchParams, agent = request.headers.get('User-Agent') || '', cf = request.cf || {};
+    const q = url.searchParams, agent = request.headers.get('User-Agent'), cf = request.cf || {};
     // The order of these is the table's schema: add at the end, never rearrange.
     env.VISITS.writeDataPoint({indexes:[url.pathname], blobs:[url.pathname, clean(q.get('r') || q.get('ref') || q.get('utm_source'),64).toLowerCase(),
-      clean(from), clean(cf.country,2), clean(cf.asOrganization), !agent || robots.test(agent) ? 'bot' : '']});
+      clean(from), clean(cf.country,2), clean(cf.asOrganization), robot(agent), mine(request)]});
   } catch {} // counting must never cost a visitor the page
+}
+// What seen.js reports about a page that was opened in a real browser. Several rows can share one load; the largest counts.
+// The answer is always the same, so a sender learns nothing.
+async function seen(request, env) {
+  try {
+    if (env.READS && request.headers.get('Origin') === 'https://'+env.PUBLIC_HOST && Number(request.headers.get('Content-Length') || Infinity) <= 1000) {
+      const text = await request.text(), p = text.length <= 1000 ? JSON.parse(text) : {}, cf = request.cf || {};
+      const whole = (x, top) => Number.isInteger(x) && x >= 0 ? Math.min(x,top) : 0;
+      if (/^[0-9a-f]{16}$/.test(p.load) && ['/','/status'].includes(p.page)) {
+        const from = clean(p.from);
+        // The order of these is the table's schema: add at the end, never rearrange.
+        env.READS.writeDataPoint({indexes:[p.load], blobs:[p.load, p.page, clean(p.link,64).toLowerCase(), from === env.PUBLIC_HOST ? '' : from,
+          clean(cf.country,2), clean(cf.asOrganization), p.driven ? 'bot' : robot(request.headers.get('User-Agent')), mine(request),
+          ['phone','tablet','computer'].includes(p.device) ? p.device : '',
+          String(p.used ?? '').split(' ').filter(x => ['projects','sample','status'].includes(x)).join(' ')],
+          doubles:[whole(p.seconds,3600), whole(p.depth,100), p.acted === 1 ? 1 : 0]});
+      }
+    }
+  } catch {}
+  return reply(null,204);
 }
 export async function serve(request, env, ctx, cache = caches.default, fetcher = fetch) {
   const url = new URL(request.url);
   if (![env.PUBLIC_HOST, 'www.'+env.PUBLIC_HOST].includes(url.hostname)) return reply('',404);
+  if (request.method === 'POST' && url.pathname === '/seen' && !url.search && url.hostname === env.PUBLIC_HOST) return seen(request,env);
   if (!['GET','HEAD'].includes(request.method)) return reply('',405);
   if (url.hostname.startsWith('www.') || url.protocol !== 'https:') {
     return reply(null,308,'text/plain',{'Location':'https://'+env.PUBLIC_HOST+url.pathname});
@@ -80,7 +105,8 @@ export async function serve(request, env, ctx, cache = caches.default, fetcher =
     if (page) record(request,env,url);
     // Keep shared-link parameters out of caches. A plain page always checks
     // back with this Worker, including for visit counting and new releases.
-    if (url.search) return reply(request.method==='HEAD' ? null : body,200,type);
+    const mark = marking[url.searchParams.get('mine')];
+    if (url.search) return reply(request.method==='HEAD' ? null : body,200,type,page && typeof mark === 'string' ? {'Set-Cookie':mark} : {});
     const etag = 'W/"'+tag+'"';
     const headers = {'ETag':etag, 'Cache-Control':versioned ? 'public, max-age=31536000, immutable' :
       page ? 'private, no-cache' : 'public, no-cache'};

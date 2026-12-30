@@ -22,7 +22,7 @@ TEXT = {
     "home.css": "text/css", "home.js": "text/javascript", "sample.css": "text/css", "sample.js": "text/javascript", "favicon.svg": "image/svg+xml",
     # The status page keeps its own copies: the console's activity.js and activity.css are an older variant.
     "tokens.css": "text/css", "status.css": "text/css", "activity.css": "text/css",
-    "activity.js": "text/javascript", "status.js": "text/javascript",
+    "activity.js": "text/javascript", "status.js": "text/javascript", "seen.js": "text/javascript",
 }
 BINARY = {
     "caslon.woff2": "font/woff2", "plex-sans.woff2": "font/woff2", "plex-mono.woff2": "font/woff2",
