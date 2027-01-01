@@ -202,12 +202,21 @@ a.picture:hover, li:has(h2 a:hover) a.picture { rotate: calc(var(--tilt) * .25);
 .nail { --size: calc(var(--rim) * 1.4); position: absolute; z-index: 1; top: calc(var(--rim) * .14); left: calc(var(--rim) * .2); width: var(--size); aspect-ratio: 1; background: url(/nails.webp) 0 0 / 200% 100%; pointer-events: none;
   transform-origin: 37.5% 50%; filter: contrast(1.25); }
 .nail::before { content: ""; position: absolute; top: 9.72%; left: 9.72%; width: 55.56%; aspect-ratio: 1; border-radius: 50%;
-  box-shadow: inset .65px .55px .4px #fff6, inset -.65px -.5px .3px #241b1e55; }
+  --bevel: calc(var(--rim) * .04);
+  box-shadow: inset var(--bevel) var(--bevel) #fff9, inset calc(-1 * var(--bevel)) calc(-1 * var(--bevel)) #21192899,
+    0 0 0 calc(var(--bevel) * .7) #241b1e80; }
 .nail + .nail { top: calc(var(--rim) * .17); left: auto; right: calc(var(--rim) * -.14); background-position: 100% 0; }
 
 /* Set by home.js, and only on what lies below the first screen when motion is welcome. A print comes up and is then nailed up. */
 .arrives { opacity: 0; transform: translateY(24px); }
 .arrives.is-here, .arrives:focus-within { opacity: 1; transform: none; transition: opacity 800ms ease-out, transform 900ms cubic-bezier(.16, 1, .3, 1), rotate 350ms cubic-bezier(.16, 1, .3, 1); }
+/* On touch screens let the browser paint the first sample while it is still
+   transparent. With opacity: 0 it can skip the entire print until the swipe
+   ends, leaving the bend and shadows to render on the first frame of the fade. */
+.arrives.prepared { opacity: 1; filter: opacity(0); }
+/* The glint uses the current scroll position as soon as the print appears. */
+.arrives.prepared:not(.is-here, :focus-within) .paper::after { animation: none; }
+.arrives.prepared:is(.is-here, :focus-within) { filter: none; transition-property: filter, transform, rotate; }
 .arrives .nail { opacity: 0; transform: translate(-5px, -9px) scale(1.35); }
 .arrives.is-here .nail { opacity: 1; transform: none; transition: opacity 120ms ease-out 620ms, transform 200ms cubic-bezier(.5, 0, .9, .6) 620ms; }
 .arrives.is-here .nail + .nail { transition-delay: 860ms; }

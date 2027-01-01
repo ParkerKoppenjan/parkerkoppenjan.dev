@@ -268,6 +268,14 @@ document.addEventListener('DOMContentLoaded', function () {
   parts.forEach(function (e) {
     e.classList.add(e.number ? 'unwritten' : 'arrives'); eye.observe(e);
   });
+  // Prepare only the first interactive print, once its type has settled.
+  // If the reader has already swiped to it, leave the normal reveal alone.
+  var first = work.querySelector('.full > li:first-child .live');
+  if (parts.has(first) && document.fonts && matchMedia('(pointer: coarse)').matches) {
+    document.fonts.ready.then(function () {
+      if (parts.has(first) && !touching && performance.now() >= scrollingUntil) { first.classList.add('prepared'); }
+    });
+  }
   addEventListener('scroll', function () {
     if (parts.size && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { parts.forEach(function (e) { show(e, 0); }); }   // nothing can come any nearer
     hands.forEach(function (h) { if (h.note.getBoundingClientRect().top < innerHeight * 0.06) { h.hurry(); } });
