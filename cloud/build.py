@@ -74,6 +74,7 @@ def selected_work(projects, pictures=None):
     if not isinstance(projects, list):
         raise ValueError("projects.json must hold a list")
     full, older = [], []
+    nails = '<i class="nail"></i><i class="nail"></i>'
     for p in projects:
         if set(p) - {"title", "url", "summary", "kind", "year", "picture", "live", "alt"} or not all(str(p.get(k, "")).strip() for k in ("title", "summary")):
             raise ValueError("Each project needs title and summary; url, kind, year, picture or live, and alt are optional")
@@ -85,15 +86,16 @@ def selected_work(projects, pictures=None):
             if not re.fullmatch(r"[a-z0-9-]+", str(p["live"])) or not str(p.get("alt", "")).strip() or "picture" in p:
                 raise ValueError("A live sample is named in lower-case letters, digits and hyphens, needs alt text, and takes the place of a picture")
             sample = (pictures / f'{p["live"]}.html').read_text(encoding="utf-8")
-            picture = f'        <div class="picture live" role="group" aria-label="{e["alt"]}"><div class="sheet">{sample}</div><i class="nail"></i><i class="nail"></i></div>\n'
+            picture = (f'        <div class="picture live" role="group" aria-label="{e["alt"]}">'
+                       f'<div class="paper"><div class="sheet">{sample}</div></div>{nails}</div>\n')
         if "picture" in p:
             if not re.fullmatch(r"[a-z0-9-]+", str(p["picture"])) or not str(p.get("alt", "")).strip():
                 raise ValueError("A picture is named in lower-case letters, digits and hyphens, and needs alt text that says what it shows")
             data = (pictures / f'{p["picture"]}.avif').read_bytes()
             w, h = frame(data)
             tag, link = ("a", f' href="{e["url"]}" tabindex="-1"') if "url" in p else ("span", "")
-            picture = (f'        <{tag} class="picture"{link}><img src="{address(f'work/{p["picture"]}.avif', data)}" width="{w}" height="{h}" '
-                       f'loading="lazy" decoding="async" alt="{e["alt"]}"><i class="nail"></i><i class="nail"></i></{tag}>\n')
+            picture = (f'        <{tag} class="picture"{link}><span class="paper"><img src="{address(f'work/{p["picture"]}.avif', data)}" width="{w}" height="{h}" '
+                       f'loading="lazy" decoding="async" alt="{e["alt"]}"></span>{nails}</{tag}>\n')
         note = ", ".join(e[k] for k in ("kind", "year") if e.get(k))
         note = f'<small data-pen="note">{note}</small>' if note else ""
         if len(full) < FULL:

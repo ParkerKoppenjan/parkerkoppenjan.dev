@@ -50,6 +50,7 @@ def test_a_picture_holds_its_place_and_says_what_it_shows(site, tmp_path):
     first = re.search(r'src="(/work/river-[0-9a-f]{8}\.avif)" width="1300" height="900"', text)[1]
     assert first == site.address("work/river.avif", (tmp_path / "river.avif").read_bytes()) != site.address("work/river.avif", b"changed")
     assert 'alt="Levels at &quot;one&quot; gauge"' in text
+    assert '<span class="paper"><img ' in text and '</span><i class="nail"></i><i class="nail"></i></a>' in text
     assert text.index("<h2>") < text.index("<img")  # the title is read before its picture
 
 
@@ -111,6 +112,7 @@ def test_the_sample_holds_together(site, tmp_path):
     project = {"title": "Sample", "summary": "One sentence.", "live": "research-server", "alt": "A sample"}
     page = site.page("index.html", with_projects(tmp_path, [project]))
     assert 'href="/sample.css"' in page and 'src="/sample.js"' in page and 'aria-label="A sample"' in page
+    assert f'<div class="paper"><div class="sheet">{sample}</div></div><i class="nail"></i><i class="nail"></i>' in page
     assert "sample.css" not in site.page("index.html", with_projects(tmp_path, []))  # nobody else loads it
 
 
@@ -123,7 +125,8 @@ def test_bundle_is_the_allowlist_and_stays_small(site):
 def test_a_project_without_a_public_address_is_not_a_link(site, tmp_path):
     (tmp_path / "river.avif").write_bytes(avif(10, 10))
     text = site.selected_work([{"title": "Private", "summary": "One sentence.", "picture": "river", "alt": "Levels"}] * 7, tmp_path)
-    assert "<a" not in text and "href" not in text and text.count('<h2><span data-pen="title">Private</span></h2>') == 6 and text.count('<span class="picture"><img ') == 6
+    assert "<a" not in text and "href" not in text and text.count('<h2><span data-pen="title">Private</span></h2>') == 6
+    assert text.count('<span class="picture"><span class="paper"><img ') == 6
 
 
 def test_text_fingerprints_follow_rendered_dependencies(site, tmp_path, monkeypatch):
