@@ -70,6 +70,15 @@ def test_handwriting_keeps_the_words_and_draws_every_letter(site, tmp_path):
     assert "style=" not in page  # the page's own security policy refuses inline styles
 
 
+def test_portrait_preloads_reuse_the_painting_and_ink_mask(site):
+    assets, _ = site.text_assets()
+    page = assets["/"][1]
+    for name, consumer in (("three-sisters-tall.avif", page.split("<picture>")[1]), ("creep-tall.avif", assets["/home.js"][1])):
+        url = site.address(name, (ROOT / site.PUBLIC / name).read_bytes())
+        assert f'rel="preload" href="{url}" as="image" type="image/avif" media="(max-aspect-ratio: 1/1)"' in page
+        assert url in consumer
+
+
 def test_the_pen_only_writes_letters_it_has(site):
     hand = json.loads((ROOT / "edge/public/hand.json").read_text())
     with pytest.raises(ValueError, match="no letter"):

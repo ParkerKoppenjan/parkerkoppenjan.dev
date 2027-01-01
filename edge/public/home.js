@@ -11,24 +11,37 @@ function scribe(words, under, total, after) {
       var l = p.getTotalLength(); length += l; return [twins[i] ? [p, twins[i].children[j]] : [p], l];
     });
     clock += pen === word ? 0.16 * care : line === block ? 0.5 * care : 1.3; word = pen; block = line;
-    var pull = { pieces: pieces, length: length, start: clock, at: 0, drawn: 0 };
+    var pull = { groups: twins[i] ? [g, twins[i]] : [g], pieces: pieces, length: length, start: clock, at: 0, drawn: 0 };
     clock += (0.22 + Math.pow(length / 1000, 0.75)) * care; pull.stop = clock;
     return pull;
   });
   function ink(pull, reach) {                                      // reach: how far along the pull the pen has come
+    if (reach >= pull.length) {
+      // A fast frame can cross several whole strokes. Reveal each in one go.
+      pull.groups.forEach(function (g) { g.classList.add('on'); });
+      if (pull.partial) { pull.partial.forEach(function (p) { p.style.strokeDasharray = ''; }); }
+      return;
+    }
     while (pull.at < pull.pieces.length) {
       var piece = pull.pieces[pull.at], left = reach - pull.drawn;
       if (left <= 0) { return; }
       var dash = left < piece[1] ? left + ' 9999' : '';
-      piece[0].forEach(function (p) { p.classList.add('on'); p.style.strokeDasharray = dash; });   // the letter and its stain together
+      piece[0].forEach(function (p) {
+        if (!pull.partial) { p.classList.add('on'); }
+        if (dash || pull.partial) { p.style.strokeDasharray = dash; }
+      });
+      pull.partial = dash ? piece[0] : null;
       if (dash) { return; }
       pull.drawn += piece[1]; pull.at++;
     }
   }
   function finish() {
     if (done) { return; }
-    done = true; after();
-    pulls.forEach(function (pull) { ink(pull, Infinity); });
+    done = true;
+    // Removing the writing class reveals everything, including on an early finish.
+    // Only the current path can still have a dash to clear.
+    if (next < pulls.length && pulls[next].partial) { ink(pulls[next], Infinity); }
+    after();
   }
   requestAnimationFrame(function draw(now) {
     if (done) { return; }
@@ -42,6 +55,14 @@ function scribe(words, under, total, after) {
     requestAnimationFrame(draw);
   });
   return { hurry: function () { haste = HURRY; }, finish: finish };
+}
+
+// Only the ink is duplicated. The stain has no text to read, links to follow or targets to focus.
+function soaked(words, soak) {
+  var stain = words.cloneNode(true);
+  [].forEach.call(stain.querySelectorAll('.pen > span'), function (t) { t.remove(); });
+  [].forEach.call(stain.querySelectorAll('[id], a'), function (e) { e.removeAttribute('id'); e.removeAttribute('href'); });
+  soak.appendChild(stain);
 }
 
 // The words are ink that is already on the page. When motion is welcome they are written down once per visit, stroke by
@@ -59,24 +80,16 @@ function scribe(words, under, total, after) {
     });
   }
   var felt = feel();
-  // The same words once more, under the letters, as the stain they leave in the paint: a picture only, nothing to read,
-  // follow or focus.
   document.addEventListener('DOMContentLoaded', function () {
-    function soaked(words, soak) {
-      var stain = words.cloneNode(true);
-      [].forEach.call(stain.querySelectorAll('.pen > span'), function (t) { t.remove(); });
-      [].forEach.call(stain.querySelectorAll('[id], a'), function (e) { e.removeAttribute('id'); e.removeAttribute('href'); });
-      soak.appendChild(stain);
-    }
     var soak = document.querySelector('.soak'), words = document.querySelector('.words');
     if (!soak || !words) { return; }
     soaked(words, soak);
-    // On the bare canvas each note has a stain of its own, which runs along the threads.
+    // Give each note its mask now, but leave its second set of strokes until the note is due.
     [].forEach.call(document.querySelectorAll('.note'), function (note) {
       var stain = document.createElement('div'), run = document.createElement('div'), text = document.createElement('div');
       stain.className = 'stain'; run.className = 'soak'; stain.setAttribute('aria-hidden', 'true');
       while (note.firstChild) { text.appendChild(note.firstChild); }
-      soaked(text, run); stain.appendChild(run); note.appendChild(stain); note.appendChild(text);
+      stain.appendChild(run); note.appendChild(stain); note.appendChild(text);
     });
     // The typed words under the ink are what gets selected and copied: make each as wide as its handwriting.
     if (document.fonts) { document.fonts.ready.then(function () {
@@ -94,7 +107,9 @@ function scribe(words, under, total, after) {
     function hurry() { hand.hurry(); remember(); }
     ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(function (k) { addEventListener(k, hurry, { once: true, passive: true }); });
     if (scrollY > 0) { hurry(); }
-    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', hand.finish);
+    var still = matchMedia('(prefers-reduced-motion: reduce)');
+    if (still.matches) { hand.finish(); }
+    else { still.addEventListener('change', hand.finish, { once: true }); }
   }
   document.addEventListener('DOMContentLoaded', function () {
     // Let the canvas arrive first, but never keep the reader waiting for it.
@@ -174,7 +189,13 @@ document.addEventListener('DOMContentLoaded', function () {
 // per visit. It hurries on any click or key, or when its note is about to leave. Without this script it is all simply there.
 document.addEventListener('DOMContentLoaded', function () {
   var work = document.querySelector('.work'), still = matchMedia('(prefers-reduced-motion: reduce)');
-  if (!work || still.matches || !window.IntersectionObserver) { return; }
+  if (!work) { return; }
+  var notes = work.querySelectorAll('.note');
+  function stainNote(e) {
+    var run = e.querySelector('.soak');
+    if (!run.firstChild) { soaked(e.lastElementChild, run); }
+  }
+  if (still.matches || !window.IntersectionObserver) { notes.forEach(stainNote); return; }
   var LINE = 0.88, PACE = 4200, parts = new Set(), hands = new Set(), read = 0;      // LINE: how far down the window things wake
   try { read = +sessionStorage.getItem('noted') || 0; } catch (e) { /* storage refused: write them again */ }
 
@@ -182,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var img = e.querySelector('img');
     eye.unobserve(e);
     if (!parts.delete(e)) { return; }
-    if (e.classList.contains('unwritten')) { setTimeout(function () { note(e); }, wait + 250); return; }
+    if (e.classList.contains('unwritten')) { stainNote(e); setTimeout(function () { note(e); }, wait + 250); return; }
     if (img && !img.complete) { img.addEventListener('load', function () { e.classList.add('is-here'); }, { once: true }); return; }
     setTimeout(function () { e.classList.add('is-here'); }, wait);
   }
@@ -199,10 +220,14 @@ document.addEventListener('DOMContentLoaded', function () {
     seen.filter(function (s) { return s.isIntersecting || s.boundingClientRect.top < 0; }).forEach(function (s, i) { show(s.target, i * 90); });
   }, { rootMargin: '0px 0px -' + Math.round((1 - LINE) * 100) + '% 0px' });
 
-  [].forEach.call(work.querySelectorAll('.note'), function (e, i) { e.number = i + 1; });
-  [].forEach.call(work.querySelectorAll('.picture, .note, .older li'), function (e) {
-    if (e.getBoundingClientRect().top < innerHeight || e.number <= read) { return; }       // in sight on a page reloaded part-way down, or read before
-    e.classList.add(e.number ? 'unwritten' : 'arrives'); parts.add(e); eye.observe(e);
+  notes.forEach(function (e, i) { e.number = i + 1; });
+  // Read all positions before changing any of them. Restored and previously read notes are already visible.
+  work.querySelectorAll('.picture, .note, .older li').forEach(function (e) {
+    if ((!e.number || e.number > read) && e.getBoundingClientRect().top >= innerHeight) { parts.add(e); }
+  });
+  notes.forEach(function (e) { if (!parts.has(e)) { stainNote(e); } });
+  parts.forEach(function (e) {
+    e.classList.add(e.number ? 'unwritten' : 'arrives'); eye.observe(e);
   });
   addEventListener('scroll', function () {
     if (parts.size && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { parts.forEach(function (e) { show(e, 0); }); }   // nothing can come any nearer
@@ -212,6 +237,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function finish() {
     hands.forEach(function (h) { h.finish(); });
     eye.disconnect();
+    notes.forEach(stainNote);
     work.querySelectorAll('.arrives, .unwritten').forEach(function (e) { e.classList.remove('arrives', 'unwritten'); });
     parts.clear();
   }
