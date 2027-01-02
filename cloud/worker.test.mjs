@@ -149,7 +149,12 @@ test('reads: only honest reports from this site are kept, and only the owner is 
   assert.deepEqual(rows.pop(),{indexes:[good.load],blobs:[good.load,'/','acme','news.test','US','Example University','','','phone','sample projects'],doubles:[42,80,1]});
   await post({...good,driven:1,seconds:1e9,depth:-4,acted:'yes',device:'<b>',from:'public.test'},{Cookie:'a=b; mine=1'});
   assert.deepEqual(rows.pop(),{indexes:[good.load],blobs:[good.load,'/','acme','','US','Example University','bot','mine','','sample projects'],doubles:[3600,0,0]});
-  for (const [b,h] of [[good,{Origin:'https://evil.test'}],['{',{}],['null',{}],[{...good,load:'x'},{}],[{...good,page:'/secret'},{}],[{...good,link:'x'.repeat(2000)},{}]])
+  await post(good,{Origin:'null','Sec-Fetch-Site':'same-origin'});  // Safari and Firefox
+  assert.equal(rows.pop().doubles[0],42);
+  await post(good,{'Content-Length':''});
+  assert.equal(rows.pop().doubles[0],42);
+  await post('{"x":"'+'x'.repeat(5000)+'"}',{'Content-Length':''});
+  for (const [b,h] of [[good,{Origin:'https://evil.test'}],[good,{Origin:'https://evil.test','Sec-Fetch-Site':'same-origin'}],[good,{Origin:'null'}],[good,{Origin:'null','Sec-Fetch-Site':'cross-site'}],['{',{}],['null',{}],[{...good,load:'x'},{}],[{...good,page:'/secret'},{}],[{...good,link:'x'.repeat(2000)},{}]])
     assert.equal((await post(b,h)).status,204);
   assert.equal(rows.length,0);
   for (const [path,host] of [['/'],['/seen?x=1'],['/home.js'],['/seen','www.public.test']]) assert.equal((await post(good,{},path,binding,host)).status,405);

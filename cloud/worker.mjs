@@ -65,12 +65,21 @@ export function record(request, env, url) {
       clean(from), clean(cf.country,2), clean(cf.asOrganization), robot(agent), mine(request)]});
   } catch {} // counting must never cost a visitor the page
 }
+// The text of a body, given up on once it passes 1000 bytes. Not every browser says the length first.
+async function small(body) {
+  const bytes = []; let n = 0;
+  for await (const part of body) { n += part.length; if (n > 1000) return ''; bytes.push(...part); }
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
 // What seen.js reports about a page that was opened in a real browser. Several rows can share one load; the largest counts.
 // The answer is always the same, so a sender learns nothing.
 async function seen(request, env) {
   try {
-    if (env.READS && request.headers.get('Origin') === 'https://'+env.PUBLIC_HOST && Number(request.headers.get('Content-Length') || Infinity) <= 1000) {
-      const text = await request.text(), p = text.length <= 1000 ? JSON.parse(text) : {}, cf = request.cf || {};
+    // This site sends no referrer, so Safari and Firefox blank the Origin too. Sec-Fetch-Site, which no page can forge, then says it came from here.
+    const origin = request.headers.get('Origin'), ours = origin === 'https://'+env.PUBLIC_HOST ||
+      ((!origin || origin === 'null') && request.headers.get('Sec-Fetch-Site') === 'same-origin');
+    if (env.READS && ours && Number(request.headers.get('Content-Length') || 0) <= 1000) {
+      const text = await small(request.body), p = text.length <= 1000 ? JSON.parse(text) : {}, cf = request.cf || {};
       const whole = (x, top) => Number.isInteger(x) && x >= 0 ? Math.min(x,top) : 0;
       if (/^[0-9a-f]{16}$/.test(p.load) && ['/','/status'].includes(p.page)) {
         const from = clean(p.from);
